@@ -1,0 +1,2 @@
+"""Candidate search history."""
+

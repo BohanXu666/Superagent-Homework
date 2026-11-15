@@ -1,0 +1,31 @@
+# Python cache
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Local credentials
+.env
+.env.*
+!.env.example
+
+# Temporary development runs
+/runs/local/
+/runs/tmp/
+
+# macOS metadata from archive extraction
+__MACOSX/
+._*
+
+# OS files
+.DS_Store
+Thumbs.db
+
