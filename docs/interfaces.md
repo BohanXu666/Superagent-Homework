@@ -1,4 +1,255 @@
-# Module Interfaces
+# 模块接口与执行约束
 
-To be completed when shared data contracts are finalized.
+> 状态：设计草案。团队确认后，按本文件实现模块间接口。
 
+本文定义 SuperAgent 的任务输入、模型提案、实验结果、模型调用记录及运行规则。目标是让不同成员可以并行实现模块，再按统一数据格式集成。
+
+## 1. 设计约定
+
+1. 同一套 SuperAgent 处理课程发布的所有任务。`task_id` 只用于记录和定位输入，**不用于选择人工预设的任务专用方案**。
+2. 任务说明提供任务类型、类别定义和评估指标。评分器按任务公布的指标计算结果，不由 LLM 报告分数。
+3. LLM 输出结构化实验**提案**；控制程序负责**校验、执行、评分、记录和停止**。
+4. 搜索阶段只向候选代码提供**训练集**和**验证集**。**测试特征**仅在方案选定后用于最终预测；测试标签仅由最终评估程序读取。
+5. 所有路径使用相对于项目根目录或本次运行目录的相对路径，不写入成员个人电脑的绝对路径。
+
+## 2. 数据流
+
+```text
+任务文件 → TaskBundle → DataSummary → LLMContext → ExperimentProposal → 候选代码执行
+→ ExecutionResult + EvaluationResult → CandidateResult + DecisionRecord  → 继续探索或停止
+→ 最终预测与 FinalEvaluationResult
+```
+
+`TaskBundle` 由控制程序持有。构造 `LLMContext` 时，只提供当前阶段允许 Agent 使用的任务信息。搜索阶段不得把测试集路径、测试标签或测试结果放进 `LLMContext`。
+
+## 3. 通用格式
+
+- 跨模块记录使用 JSON 对象；追加式运行日志使用 JSONL，每行一条记录。
+- 时间统一使用带时区的 ISO 8601 时间。
+- `run_id`、`candidate_id`、`call_id` 由控制程序生成，LLM 不负责生成唯一编号。
+- LLM 返回的 JSON 必须经过本地字段校验后才能执行。
+- 候选代码单独保存为文件；日志记录相对路径，不在多处重复嵌入整段代码。
+- 原始提示词和模型回复保存到对应调用记录文件中，记录中保留引用路径；不得记录 API 密钥。
+
+## 4. 任务输入：`TaskBundle`
+
+`TaskBundle` 是控制程序读取的完整任务描述和数据清单。它包含测试集位置，但这份对象本身不能直接传给 LLM 或候选代码。
+
+| 字段               | 类型   | 说明                                     |
+| ------------------ | ------ | ---------------------------------------- |
+| `task_id`          | 字符串 | 运行记录用标识；不能用来路由任务专用方案 |
+| `task_description` | 字符串 | 任务发布说明中的目标、类别定义和要求     |
+| `problem_type`     | 字符串 | 当前为 `classification`                  |
+| `modality`         | 字符串 | `tabular`、`text`、`image` 或 `mixed`    |
+| `class_labels`     | 数组   | 类别值及概率矩阵的列顺序                 |
+| `metric`           | 对象   | 指标名称、优化方向、参数和所需预测类型   |
+| `splits`           | 对象   | 训练集、验证集、测试集的内部文件清单     |
+
+每个 split 的文件清单支持两种来源：
+
+- 特征和标签分开：`features_path` 与 `labels_path`。
+- 特征与标签在同一表中：`table_path` 与 `target_column`。
+
+例如，Task 2 的 CSV 使用 `table_path` 和 `target_column: "label_pairwise"`；Task 1 的 `.npy` 使用独立的特征和标签路径。
+
+测试 split 的文件位置仅供控制程序内部使用。若标签与特征存放在同一个文件中，数据加载模块必须先将两者分开，再向最终预测阶段提供测试特征。
+
+指标对象示例：
+
+```json
+{
+  "name": "accuracy",
+  "direction": "maximize",
+  "prediction_input": "labels",
+  "parameters": {}
+}
+```
+
+`prediction_input` 为 `labels` 或 `probabilities`，由任务规定的指标决定。
+
+## 5. 数据概览：`DataSummary`
+
+数据检查模块返回 `DataSummary`，用于构造 LLM 输入。至少包含：
+
+- 各 split 的样本量、特征数、字段名和数据类型。
+- 训练集类别数量与类别分布；可包含验证集概览。
+- 缺失值、类别特征基数和明显的数据格式问题。
+- 文本长度统计；图像尺寸或图像路径检查结果。
+- 少量经过限制的训练样本示例，便于模型识别字段含义。
+
+`DataSummary` 不包含测试标签或测试集评估结果。摘要只保留任务规划所需的信息，避免每轮把完整数据复制进模型提示词。
+
+## 6. 每轮模型输入：`LLMContext`
+
+`LLMContext` 是当前轮传给模型的内容，包含：
+
+| 字段                 | 说明                                             |
+| -------------------- | ------------------------------------------------ |
+| `task`               | 任务说明、分类问题类型、模态、类别和指标         |
+| `data_summary`       | 当前可用训练/验证数据概览                        |
+| `workspace_contract` | 候选代码可访问的训练和验证数据接口               |
+| `available_tools`    | 可用的数据检查、运行和预测格式检查工具           |
+| `history_summary`    | 最近候选的编号、动作、验证结果和错误摘要         |
+| `best_candidate`     | 当前最佳有效候选的摘要；没有时为 `null`          |
+| `budget`             | 预算上限、已用费用、剩余费用、已用步骤和剩余时间 |
+
+搜索阶段的 `workspace_contract` 不得包含测试集路径。历史信息采用摘要，不重复传入全部模型对话和日志。
+
+## 7. LLM 实验提案：`ExperimentProposal`
+
+模型每轮返回一个 JSON 对象：
+
+```json
+{
+  "action": "improve",
+  "parent_candidate_id": "cand_003",
+  "hypothesis": "使用适合类别特征的编码方式可能提升验证集准确率。",
+  "change_summary": "替换类别特征编码，并保持其余训练流程不变。",
+  "code": "完整的 Python 候选方案代码"
+}
+```
+
+| 字段                  | 类型            | 规则                                        |
+| --------------------- | --------------- | ------------------------------------------- |
+| `action`              | 枚举            | `draft`、`debug` 或 `improve`               |
+| `parent_candidate_id` | 字符串或 `null` | 新建方案为 `null`；修复或改进时引用已有候选 |
+| `hypothesis`          | 字符串          | 简短说明本次实验想验证什么                  |
+| `change_summary`      | 字符串          | 简述相对父候选的改动                        |
+| `code`                | 字符串          | 完整、可执行的候选代码                      |
+
+初版使用完整代码，便于独立执行、保存和复现。`debug` 用于处理父候选的执行错误；`improve` 用于从有效候选继续探索。提案不包含模型自报的分数、费用或是否优于历史方案。
+
+## 8. 候选代码接口
+
+候选文件 `solution.py` 必须提供：
+
+```python
+def fit_predict(
+    train_features,
+    train_labels,
+    predict_features,
+    task_spec,
+):
+    ...
+```
+
+- `train_features` 和 `predict_features` 为表格型数据；文本作为字符串字段，图像使用图像路径字段。
+- `task_spec` 含模态、类别顺序和任务指标，不含测试标签或测试路径。
+- 函数返回 `PredictionOutput`：至少包含 `labels`；指标需要概率时还需返回 `probabilities`。
+- `labels` 必须与输入行数相同、顺序一致，且类别值属于 `class_labels`。
+- `probabilities` 的形状为“样本数 × 类别数”，列顺序与 `class_labels` 一致。
+
+验证阶段，执行器用训练集拟合并对验证特征预测。最终阶段，在候选方案锁定后，最终化模块可按任务要求使用允许的训练数据重新拟合，再对测试特征预测。
+
+## 9. 执行与评分结果
+
+执行器返回 `ExecutionResult`：
+
+- `candidate_id`
+- `status`：`success`、`error` 或 `timeout`
+- `runtime_seconds`
+- `stdout_path`、`stderr_path`
+- `prediction_path`（成功生成预测时）
+- `error_summary`（失败时）
+
+评分器返回 `EvaluationResult`：
+
+- `split`：搜索阶段必须是 `validation`
+- `metric_name`
+- `metric_value`
+- `prediction_type`
+- `status`
+
+控制程序汇总两者形成 `CandidateResult`，至少记录候选编号、父候选编号、动作、执行状态、验证指标、运行时间、错误摘要和产物相对路径。评分器只读取验证集标签；候选代码不能自行决定分数。
+
+测试集结果单独记录为 `FinalEvaluationResult`，不写回搜索历史，不提供给 LLM，也不用于重新选择候选。
+
+## 10. 模型调用记录：`ModelCallRecord`
+
+每次 API 调用，包括失败和重试，都记录一条记录：
+
+| 字段                                                  | 说明                               |
+| ----------------------------------------------------- | ---------------------------------- |
+| `call_id`、`run_id`                                   | 调用和运行编号                     |
+| `candidate_id`                                        | 对应候选编号；没有时为 `null`      |
+| `purpose`                                             | 例如生成、修复或改进               |
+| `provider`、`model`                                   | 提供方和准确型号                   |
+| `timestamp`、`status`                                 | 调用时间和结果状态                 |
+| `input_tokens`、`output_tokens`                       | API 或平台报告的实际用量           |
+| `input_price_per_million`、`output_price_per_million` | 课程要求日期的官方标准单价         |
+| `pricing_date`                                        | 课程指定价格日期                   |
+| `cost_rmb`                                            | 本次调用按标准价格计算的人民币费用 |
+| `request_path`、`response_path`                       | 脱敏后的请求与回复记录位置         |
+
+费用按下式计算：
+
+$$
+\text{cost}_{RMB} =
+\frac{
+\text{input tokens}\times\text{input price}
++
+\text{output tokens}\times\text{output price}
+}{1{,}000{,}000}
+$$
+
+使用课程指定日期的官方标准价格和实际 token 数，不计缓存折扣、平台优惠或免费额度。不能取得实际 token 用量的模型接口不用于正式评估运行；不能用估算值冒充实际用量。
+
+## 11. 控制器决策与停止条件
+
+`DecisionRecord` 由控制器生成，记录：
+
+- 触发决策的候选编号。
+- 下一步动作及候选父节点。
+- 决策依据摘要，例如验证结果、错误类型或候选多样性。
+- 决策时的已用和剩余预算。
+- 是否停止及停止原因。
+
+硬停止条件：
+
+1. 费用预算将达到每个评估任务人民币 20 元上限。
+2. 达到配置的最大实验步数。
+3. 达到该次运行的时间截止点，并为最终预测和日志保存预留时间。
+4. 没有可执行的后续方案，或运行发生无法恢复的错误。
+
+每次调用前，控制器根据剩余预算限制最大输出 token 数；若无法在费用上限内发起调用，则停止探索并选择已有最佳有效候选。无有效候选时，保存失败原因和已完成的部分结果。
+
+“连续若干轮无提升后停止”可作为后续调优项；初版先由硬停止条件保障费用和时间边界。存在多个同分候选时，先选验证运行时间较短者；仍相同时选择较早生成的候选，保证选择规则确定。
+
+## 12. 运行产物建议
+
+```text
+runs/<run_id>/
+├── task_manifest.json
+├── data_summary.json
+├── candidates/
+│   └── <candidate_id>/
+│       ├── solution.py
+│       ├── execution.json
+│       └── validation_result.json
+├── logs/
+│   ├── model_calls.jsonl
+│   ├── decisions.jsonl
+│   └── candidate_results.jsonl
+└── final/
+    ├── solution.py
+    ├── predictions.csv
+    └── final_evaluation.json
+```
+
+所有记录使用相对路径。正式提交所需的模型、预测文件和执行日志应保留在版本库或指定提交目录；临时开发运行可放在 `runs/local/`。
+
+### 运行结果文件说明
+
+| 文件                                    | 内容                                                         |
+| --------------------------------------- | ------------------------------------------------------------ |
+| `task_manifest.json`                    | 本次任务的说明、分类类型、数据格式、评估指标和数据文件位置。它描述任务输入，不保存测试标签。 |
+| `data_summary.json`                     | 数据检查结果，例如样本量、字段类型、类别分布、缺失值和文本长度统计，供 Agent 了解数据特征。 |
+| `candidates/<candidate_id>/solution.py` | LLM 为该轮实验生成的完整候选方案代码。                       |
+| `execution.json`                        | 候选代码的运行状态、耗时、输出位置及错误摘要。               |
+| `validation_result.json`                | 本地评分器在验证集上计算的指标和评分状态；用于比较候选方案。 |
+| `logs/model_calls.jsonl`                | 本次运行的所有模型调用记录，包括模型、调用用途、实际输入输出 token、计费单价、费用，以及请求和回复的记录位置。 |
+| `logs/decisions.jsonl`                  | 控制器每轮的决策记录，包括选择的候选或下一步动作、决策依据、剩余预算，以及停止原因。 |
+| `logs/candidate_results.jsonl`          | 每个候选方案的索引记录，汇总候选编号、父候选、实验动作、运行状态、验证指标和结果文件位置。 |
+| `final/solution.py`                     | 最终选定并可运行的分类方案，包含预测所需的预处理和模型代码。 |
+| `final/predictions.csv`                 | 最终测试集预测结果，按测试样本原始顺序保存，并遵守该任务公布的输出格式。 |
+| `final/final_evaluation.json`           | 最终测试集评估结果。只在方案锁定后生成，不返回给 Agent，也不用于候选选择。 |
