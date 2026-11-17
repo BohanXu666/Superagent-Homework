@@ -31,6 +31,7 @@ Agent 根据历史实验继续探索或停止
 ```text
 ppai_project/
 ├── README.md
+├── record.md
 ├── requirements.txt
 ├── .gitignore
 ├── configs/
@@ -105,6 +106,12 @@ ppai_project/
 任务说明文件随各自数据放在 `data/tasks/released/` 下。Task 1 的特征存于 `.npy` 文件；Task 2 的 CSV 包含 `headline_A`、`headline_B` 和 `label_pairwise`。
 
 开发阶段只向 Agent 提供训练集和验证集。Task 1 的 `y_test.npy` 不提供给 Agent；Task 2 的测试集包含标签列，交给 Agent 的测试输入只能包含两个标题，`label_pairwise` 留给最终评估程序。方案锁定后才使用测试数据进行最终评估。
+
+## 支持的数据输入格式
+
+除课程发布的 NumPy 与 CSV 数据外，加载器也支持 TSV、JSON/JSONL/NDJSON 表格、NumPy 图像数组、按类别子目录组织的图像，以及包含本地图像路径的表格清单。图像目录采用 train/类别名/图片 和 val/类别名/图片 布局；验证目录也可命名为 validation。表格目标列可由常见名称自动识别，其他名称通过 --target-column 指定。
+
+候选代码通过数据摘要中列出的图片路径字段读取路径型图像，或直接接收 NumPy 图像数组。传给 LLM 的摘要只包含图像格式、尺寸、数量等概览，不包含图像内容和本机路径。加载器只读取训练集和验证集。
 
 ## 环境配置与运行
 

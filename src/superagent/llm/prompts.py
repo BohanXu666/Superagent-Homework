@@ -15,6 +15,9 @@ hypothesis, change_summary, code. Do not use Markdown fences or add commentary.
 The code must define fit_predict(train_features, train_labels, predict_features, task_spec)
 and return superagent.contracts.PredictionOutput with labels and, when required by the metric,
 probabilities. Match probability columns to task.class_labels order.
+For image tasks, path-based inputs use the image-path column named in the data summary; load
+them with Pillow inside the candidate process. Array-based inputs are NumPy arrays. Image pixels
+and local paths are not included in the model context.
 If a selected parent is supplied, use action debug for an execution failure or improve for a
 successful parent, and set parent_candidate_id to that parent's ID. Without a parent, use draft
 and set parent_candidate_id to null. Do not report metrics, token counts, or costs."""

@@ -9,8 +9,9 @@ import pandas as pd
 @dataclass
 class DatasetSplit:
     name: str
-    features: pd.DataFrame
+    features: Any
     labels: pd.Series
+    modality: str = "tabular"
 
 
 @dataclass

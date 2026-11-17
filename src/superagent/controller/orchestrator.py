@@ -69,14 +69,25 @@ def _normalize_history(history: Sequence[dict[str, Any]], project_root: str | Pa
 
 def _history_summary(history: Sequence[dict[str, Any]]) -> list[dict[str, Any]]:
     fields = ("candidate_id", "action", "execution_status", "validation_metric_value", "error_summary")
-    return [{key: entry.get(key) for key in fields} for entry in history[-10:]]
+    return [
+        {key: (_prompt_safe_text(entry.get(key)) if key == "error_summary" else entry.get(key))
+         for key in fields}
+        for entry in history[-10:]
+    ]
+
+
+def _prompt_safe_text(value: Any) -> Any:
+    if not isinstance(value, str):
+        return value
+    value = re.sub(r"(?i)(?<!\w)(?:[a-z]:[\\/]|\\\\)[^,\r\n;)\"]+", "<local path>", value)
+    return re.sub(r"(?<![:/\w])/(?:[^/\s\"']+/)*[^/\s\"']+", "<local path>", value)
 
 
 def _prompt_safe_description(description: str) -> str:
     sentences = re.split(r"(?<=[.!?])\s+", description.strip())
     safe = [sentence.strip() for sentence in sentences if sentence.strip()
             and not re.search(r"\btest\b|test\.csv|y_test|c_test", sentence, re.I)]
-    return " ".join(safe)
+    return _prompt_safe_text(" ".join(safe))
 
 
 def _call_record(call_id: str, run_id: str, candidate_id: str, response: Any,
@@ -125,10 +136,12 @@ def run_single_round(
     summary = summarize_development_data(data)
     _write_json(run_root / "data_summary.json", summary)
     _write_json(run_root / "task_manifest.json", {
-        "run_id": run_id, "task_id": task.task_id, "task_description": task.task_description,
+        "run_id": run_id, "task_id": task.task_id,
+        "task_description": _prompt_safe_description(task.task_description),
         "problem_type": task.problem_type, "modality": task.modality,
         "class_labels": list(task.class_labels), "metric": task.metric,
-        "splits": task.splits,
+        "splits": {name: split for name, split in task.splits.items()
+                   if name in {"train", "validation"}},
     })
     history = _normalize_history(history, project_root)
     parent, best = _history_parent(history, task.metric)
@@ -138,7 +151,7 @@ def run_single_round(
             "candidate_id": parent["candidate_id"],
             "execution_status": parent["execution_status"],
             "validation_metric_value": parent.get("validation_metric_value"),
-            "error_summary": parent.get("error_summary"),
+            "error_summary": _prompt_safe_text(parent.get("error_summary")),
             "solution_code": parent["solution_code"],
         }
     task_context = {

@@ -45,12 +45,13 @@
 | `metric`           | 对象   | 指标名称、优化方向、参数和所需预测类型   |
 | `splits`           | 对象   | 训练集、验证集、测试集的内部文件清单     |
 
-每个 split 的文件清单支持两种来源：
+每个 split 的文件清单支持特征和标签分开存储的文件路径，也支持特征与标签在同一表格中的目标列声明。Task 2 的 CSV 使用 label_pairwise 作为目标列；Task 1 的 NumPy 文件分开保存特征与标签。
 
-- 特征和标签分开：`features_path` 与 `labels_path`。
-- 特征与标签在同一表中：`table_path` 与 `target_column`。
+按类别目录组织的图像 split 使用 layout: class_subdirectories 和 data_path 描述目录。NumPy 图像数组继续通过 features_path 与 labels_path 描述。
 
-例如，Task 2 的 CSV 使用 `table_path` 和 `target_column: "label_pairwise"`；Task 1 的 `.npy` 使用独立的特征和标签路径。
+当前加载器支持 CSV、TSV、JSON/JSONL/NDJSON 表格；C_train/y_train 或 X_train/y_train 形式的 NumPy 特征和标签文件；按 train/类别名/图片 与 val/类别名/图片 组织的图像目录（验证目录也可叫 validation）；以及含本地图片路径列的表格清单。目标列可按常见标签名称推断，或由命令行的 --target-column 指定。图像支持 PNG、JPG/JPEG、BMP、GIF、TIFF 和 WebP。
+
+图像清单的路径列可命名为 image_path、image、img、photo、picture 或 file_path；相对路径按任务目录解析。候选代码收到本地图像路径或 NumPy 图像数组。LLM 数据摘要只包含图像数量、格式、尺寸和模式，不包含图像像素或本机路径。
 
 测试 split 的文件位置仅供控制程序内部使用。若标签与特征存放在同一个文件中，数据加载模块必须先将两者分开，再向最终预测阶段提供测试特征。
 
@@ -133,7 +134,7 @@ def fit_predict(
     ...
 ```
 
-- `train_features` 和 `predict_features` 为表格型数据；文本作为字符串字段，图像使用图像路径字段。
+- `train_features` 和 `predict_features` 可为表格、含本地图片路径列的图像清单或 NumPy 图像数组；文本作为字符串字段。
 - `task_spec` 含模态、类别顺序和任务指标，不含测试标签或测试路径。
 - 函数返回 `PredictionOutput`：至少包含 `labels`；指标需要概率时还需返回 `probabilities`。
 - `labels` 必须与输入行数相同、顺序一致，且类别值属于 `class_labels`。
@@ -245,7 +246,7 @@ runs/<run_id>/
 
 | 文件                                    | 内容                                                         |
 | --------------------------------------- | ------------------------------------------------------------ |
-| `task_manifest.json`                    | 本次任务的说明、分类类型、数据格式、评估指标和数据文件位置。它描述任务输入，不保存测试标签。 |
+| `task_manifest.json`                    | 本次任务的说明、分类类型、评估指标和训练/验证文件位置；搜索阶段不保存测试路径或测试标签。 |
 | `data_summary.json`                     | 数据检查结果，例如样本量、字段类型、类别分布、缺失值和文本长度统计，供 Agent 了解数据特征。 |
 | `candidates/<candidate_id>/solution.py` | LLM 为该轮实验生成的完整候选方案代码。                       |
 | `execution.json`                        | 候选代码的运行状态、耗时、输出位置及错误摘要。               |
@@ -259,6 +260,7 @@ runs/<run_id>/
 
 ## 13 执行底座实现约定
 
+- 数据加载器支持 CSV、TSV、JSON/JSONL/NDJSON、NumPy 数组、按类别目录组织的图像，以及带本地图像路径的清单；搜索阶段只读取训练和验证数据。图像像素和本机路径不进入 LLM 摘要，任务说明和历史错误中的本机路径在进入上下文前会被替换。
 - 开发阶段加载器只返回训练集和验证集；候选代码获得训练特征、训练标签、验证特征和任务规格，不获得验证标签、测试特征或测试标签。
 - 候选代码通过四参数 fit_predict 接口返回 PredictionOutput。执行器在子进程中运行，记录状态、耗时、标准输出/错误和预测产物路径。
 - CandidateRunner 只向候选代码传递 task_description、problem_type、modality、class_labels 和 metric；完整任务清单中的 split 路径、测试标签及 task_id 不会进入候选进程。

@@ -16,7 +16,14 @@ if __package__ in {None, ""}:
 from superagent.contracts import TaskBundle
 from superagent.controller.orchestrator import run_single_round
 from superagent.data.inspector import summarize_development_data
-from superagent.data.loader import load_development_data
+from superagent.data.loader import (
+    _image_split_dirs,
+    _npy_paths,
+    _read_table,
+    _resolve_target_column,
+    _table_path,
+    load_development_data,
+)
 from superagent.llm.client import AIGCClient, MockLLMClient
 
 
@@ -40,9 +47,16 @@ def _read_description(task_dir: Path, override: str | None) -> str:
 
 
 def _infer_modality(summary: dict) -> str:
+    modality = summary["train"].get("modality", "tabular")
+    if modality in {"image", "mixed"}:
+        return modality
     text_columns = summary["train"].get("text_length", {})
-    if any(item.get("mean_chars", 0) >= 20 for item in text_columns.values()):
-        return "text"
+    cardinality = summary["train"].get("category_cardinality", {})
+    for column, item in text_columns.items():
+        count = item.get("non_missing_count", 0)
+        unique_values = cardinality.get(column, 0)
+        if item.get("mean_chars", 0) >= 20 and unique_values >= 20 and unique_values / max(count, 1) >= 0.01:
+            return "text"
     return "tabular"
 
 
@@ -52,17 +66,45 @@ def _labels_from_train(data) -> tuple:
     return tuple(sorted(labels, key=str))
 
 
-def _task_splits(task_dir: Path, target_column: str) -> dict:
+def _task_splits(task_dir: Path, target_column: str | None) -> dict:
     relative = Path(os.path.relpath(task_dir.resolve(), PROJECT_ROOT.resolve())).as_posix()
-    if (task_dir / "C_train.npy").exists():
-        return {
-            "train": {"features_path": f"{relative}/C_train.npy", "labels_path": f"{relative}/y_train.npy"},
-            "validation": {"features_path": f"{relative}/C_val.npy", "labels_path": f"{relative}/y_val.npy"},
-            "test": {"features_path": f"{relative}/C_test.npy", "labels_path": f"{relative}/y_test.npy"},
+    train_npy, val_npy, test_npy = (
+        _npy_paths(task_dir, "train"), _npy_paths(task_dir, "val"), _npy_paths(task_dir, "test")
+    )
+    if train_npy and val_npy:
+        result = {
+            "train": {"features_path": f"{relative}/{train_npy[0].name}",
+                      "labels_path": f"{relative}/{train_npy[1].name}"},
+            "validation": {"features_path": f"{relative}/{val_npy[0].name}",
+                           "labels_path": f"{relative}/{val_npy[1].name}"},
         }
-    return {"train": {"table_path": f"{relative}/train.csv", "target_column": target_column},
-            "validation": {"table_path": f"{relative}/val.csv", "target_column": target_column},
-            "test": {"table_path": f"{relative}/test.csv", "target_column": target_column}}
+        if test_npy:
+            result["test"] = {"features_path": f"{relative}/{test_npy[0].name}",
+                              "labels_path": f"{relative}/{test_npy[1].name}"}
+        return result
+    image_dirs = _image_split_dirs(task_dir)
+    if image_dirs:
+        result = {
+            "train": {"layout": "class_subdirectories", "data_path": f"{relative}/train"},
+            "validation": {"layout": "class_subdirectories",
+                           "data_path": f"{relative}/{image_dirs[1].name}"},
+        }
+        test_dir = task_dir / "test"
+        if test_dir.is_dir():
+            result["test"] = {"layout": "class_subdirectories", "data_path": f"{relative}/test"}
+        return result
+    train_table, val_table = _table_path(task_dir, "train"), _table_path(task_dir, "val")
+    if train_table and val_table:
+        target = _resolve_target_column(_read_table(train_table), target_column)
+        result = {
+            "train": {"table_path": f"{relative}/{train_table.name}", "target_column": target},
+            "validation": {"table_path": f"{relative}/{val_table.name}", "target_column": target},
+        }
+        test_table = _table_path(task_dir, "test")
+        if test_table:
+            result["test"] = {"table_path": f"{relative}/{test_table.name}", "target_column": target}
+        return result
+    raise FileNotFoundError(f"Could not describe supported task inputs under {task_dir}.")
 
 
 def _run(args: argparse.Namespace) -> int:
@@ -120,7 +162,7 @@ def main(argv: list[str] | None = None) -> int:
     run.add_argument("--task-dir", required=True, help="Released task directory; only train and validation files are loaded.")
     run.add_argument("--task-id", help="Logging identifier only; it does not select a solution.")
     run.add_argument("--task-description", help="Optional task text; test-specific sentences are filtered out.")
-    run.add_argument("--target-column", default="label_pairwise")
+    run.add_argument("--target-column", help="Target column for table inputs; common label names are inferred.")
     run.add_argument("--modality", choices=("tabular", "text", "image", "mixed"))
     run.add_argument("--metric", default="accuracy")
     run.add_argument("--direction", choices=("maximize", "minimize"), default="maximize")
