@@ -7,18 +7,69 @@ from decimal import Decimal
 from pathlib import Path
 
 import numpy as np
+import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 from superagent.controller.budget import BudgetTracker, calculate_cost_rmb
-from superagent.contracts import ModelCallRecord, OutputSpec, PredictionOutput
+from superagent.contracts import DatasetSplit, DevelopmentData, ModelCallRecord, OutputSpec, PredictionOutput
 from superagent.data.inspector import summarize_development_data
 from superagent.data.loader import load_development_data
 from superagent.evaluation.scorer import score_predictions
 from superagent.execution.runner import CandidateRunner
 from superagent.tools.prediction_validator import validate_prediction_file, write_predictions_csv
 from superagent.tracking.run_logger import RunLogger
+
+
+def test_candidate_workspace_uses_neutral_image_paths(tmp_path: Path) -> None:
+    hidden_directory = tmp_path / "test" / "hidden_test_label"
+    hidden_directory.mkdir(parents=True)
+    image = hidden_directory / "sample.png"
+    image.write_bytes(b"not-decoded-by-this-test")
+    data = DevelopmentData(
+        DatasetSplit("train", pd.DataFrame({"image_path": [str(image)]}), pd.Series([0]), "image"),
+        DatasetSplit("validation", pd.DataFrame({"image_path": [str(image)]}), pd.Series([0]), "image"),
+    )
+    solution = tmp_path / "solution.py"
+    solution.write_text(
+        "from superagent.contracts import PredictionOutput\n"
+        "def fit_predict(X_train, y_train, X_validation, task_spec):\n"
+        "    assert 'hidden_test_label' not in X_train['image_path'].iloc[0]\n"
+        "    assert 'hidden_test_label' not in X_validation['image_path'].iloc[0]\n"
+        "    return PredictionOutput([0] * len(X_validation))\n",
+        encoding="utf-8",
+    )
+    result = CandidateRunner(60).run(
+        "images", solution, tmp_path / "run", data,
+        {"class_labels": [0], "metric": {"name": "accuracy", "prediction_input": "labels"}},
+    )
+    assert result.status == "success", result.error_summary
+
+
+def test_candidate_cannot_read_an_absolute_project_file(tmp_path: Path) -> None:
+    secret = tmp_path / "test_labels.txt"
+    secret.write_text("must not reach candidate", encoding="utf-8")
+    data = DevelopmentData(
+        DatasetSplit("train", pd.DataFrame({"x": [1]}), pd.Series([0])),
+        DatasetSplit("validation", pd.DataFrame({"x": [2]}), pd.Series([0])),
+    )
+    solution = tmp_path / "solution.py"
+    solution.write_text(
+        "from pathlib import Path\nfrom superagent.contracts import PredictionOutput\n"
+        "def fit_predict(X_train, y_train, X_validation, task_spec):\n"
+        f"    target = Path({str(secret)!r})\n"
+        "    try:\n        target.read_text(encoding='utf-8')\n"
+        "    except PermissionError:\n        pass\n"
+        "    else:\n        raise AssertionError('outside file was readable')\n"
+        "    return PredictionOutput([0] * len(X_validation))\n",
+        encoding="utf-8",
+    )
+    result = CandidateRunner(60).run(
+        "filesystem", solution, tmp_path / "run", data,
+        {"class_labels": [0], "metric": {"name": "accuracy", "prediction_input": "labels"}},
+    )
+    assert result.status == "success", result.error_summary
 
 
 def test_released_tasks_train_validation_smoke() -> None:

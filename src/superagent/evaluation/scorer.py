@@ -17,8 +17,8 @@ _PROBABILITY_METRICS = {"roc_auc", "log_loss"}
 
 
 def score_predictions(y_true, output, metric_spec, class_labels, split: str = "validation") -> ValidationResult:
-    if split != "validation":
-        raise ValueError("Search scoring is restricted to the validation split.")
+    if split not in {"validation", "test"}:
+        raise ValueError("Scoring is restricted to validation or final test evaluation.")
     if isinstance(metric_spec, str):
         metric_spec = {"name": metric_spec}
     name = metric_spec["name"].lower().replace("-", "_")

@@ -20,6 +20,21 @@ class DevelopmentData:
     validation: DatasetSplit
 
 
+@dataclass
+class FinalData:
+    train_features: Any
+    train_labels: pd.Series
+    test_features: Any
+    test_labels: pd.Series | None
+
+
+@dataclass(frozen=True)
+class SearchDecision:
+    action: Literal["draft", "debug", "improve", "stop"]
+    parent_candidate_id: str | None
+    reason: str
+
+
 @dataclass(frozen=True)
 class TaskBundle:
     task_id: str

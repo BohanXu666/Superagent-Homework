@@ -1,0 +1,41 @@
+{"run_id": "coupon_20261118_064222", "step": 1, "action": "draft", "parent_candidate_id": null, "reason": "initial_diverse_drafts", "spent_rmb": 0.0, "remaining_rmb": 20.0}
+{"run_id": "coupon_20261118_064222", "candidate_id": "cand_66dd6f6e6a01", "action": "candidate_complete", "reason": "single_round_complete", "candidate_status": "success", "usage_status": "reported"}
+{"run_id": "coupon_20261118_064222", "step": 2, "action": "draft", "parent_candidate_id": null, "reason": "initial_diverse_drafts", "spent_rmb": 0.008848, "remaining_rmb": 19.991152}
+{"run_id": "coupon_20261118_064222", "candidate_id": "cand_3fd109ea792a", "action": "candidate_complete", "reason": "single_round_complete", "candidate_status": "error", "usage_status": "reported"}
+{"run_id": "coupon_20261118_064222", "step": 3, "action": "draft", "parent_candidate_id": null, "reason": "initial_diverse_drafts", "spent_rmb": 0.01821, "remaining_rmb": 19.98179}
+{"run_id": "coupon_20261118_064222", "candidate_id": "cand_b2bcf06fe23b", "action": "candidate_complete", "reason": "single_round_complete", "candidate_status": "success", "usage_status": "reported"}
+{"run_id": "coupon_20261118_064222", "step": 4, "action": "draft", "parent_candidate_id": null, "reason": "initial_diverse_drafts", "spent_rmb": 0.0318705, "remaining_rmb": 19.9681295}
+{"run_id": "coupon_20261118_064222", "candidate_id": "cand_32661c69d8c2", "action": "candidate_complete", "reason": "single_round_complete", "candidate_status": "success", "usage_status": "reported"}
+{"run_id": "coupon_20261118_064222", "step": 5, "action": "draft", "parent_candidate_id": null, "reason": "initial_diverse_drafts", "spent_rmb": 0.041613, "remaining_rmb": 19.958387}
+{"run_id": "coupon_20261118_064222", "candidate_id": "cand_3eaab5bece39", "action": "candidate_complete", "reason": "single_round_complete", "candidate_status": "success", "usage_status": "reported"}
+{"run_id": "coupon_20261118_064222", "step": 6, "action": "debug", "parent_candidate_id": "cand_3fd109ea792a", "reason": "repair_unresolved_candidate", "spent_rmb": 0.055049, "remaining_rmb": 19.944951}
+{"run_id": "coupon_20261118_064222", "candidate_id": "cand_eb10b40ed2ac", "action": "candidate_complete", "reason": "single_round_complete", "candidate_status": "success", "usage_status": "reported"}
+{"run_id": "coupon_20261118_064222", "step": 7, "action": "debug", "parent_candidate_id": "cand_3fd109ea792a", "reason": "repair_unresolved_candidate", "spent_rmb": 0.061531, "remaining_rmb": 19.938469}
+{"run_id": "coupon_20261118_064222", "candidate_id": "cand_3c1a859d8ef3", "action": "candidate_complete", "reason": "single_round_complete", "candidate_status": "success", "usage_status": "reported"}
+{"run_id": "coupon_20261118_064222", "step": 8, "action": "debug", "parent_candidate_id": "cand_3fd109ea792a", "reason": "repair_unresolved_candidate", "spent_rmb": 0.0692505, "remaining_rmb": 19.9307495}
+{"run_id": "coupon_20261118_064222", "candidate_id": "cand_60ca365370ad", "action": "candidate_complete", "reason": "single_round_complete", "candidate_status": "success", "usage_status": "reported"}
+{"run_id": "coupon_20261118_064222", "step": 9, "action": "debug", "parent_candidate_id": "cand_3fd109ea792a", "reason": "repair_unresolved_candidate", "spent_rmb": 0.0758275, "remaining_rmb": 19.9241725}
+{"run_id": "coupon_20261118_064222", "candidate_id": "cand_0280808342c2", "action": "candidate_complete", "reason": "single_round_complete", "candidate_status": "success", "usage_status": "reported"}
+{"run_id": "coupon_20261118_064222", "step": 10, "action": "debug", "parent_candidate_id": "cand_3fd109ea792a", "reason": "repair_unresolved_candidate", "spent_rmb": 0.083139, "remaining_rmb": 19.916861}
+{"run_id": "coupon_20261118_064222", "candidate_id": "cand_9caf72ddcf27", "action": "candidate_complete", "reason": "single_round_complete", "candidate_status": "success", "usage_status": "reported"}
+{"run_id": "coupon_20261118_064222", "step": 11, "action": "improve", "parent_candidate_id": "cand_b2bcf06fe23b", "reason": "improve_current_best", "spent_rmb": 0.0900545, "remaining_rmb": 19.9099455}
+{"run_id": "coupon_20261118_064222", "candidate_id": "cand_8fb29f9a1c62", "action": "candidate_complete", "reason": "single_round_complete", "candidate_status": "success", "usage_status": "reported"}
+{"run_id": "coupon_20261118_064222", "step": 12, "action": "improve", "parent_candidate_id": "cand_b2bcf06fe23b", "reason": "improve_current_best", "spent_rmb": 0.1112125, "remaining_rmb": 19.8887875}
+{"run_id": "coupon_20261118_064222", "candidate_id": "cand_4b6fe625bc39", "action": "candidate_complete", "reason": "single_round_complete", "candidate_status": "success", "usage_status": "reported"}
+{"run_id": "coupon_20261118_064222", "step": 13, "action": "improve", "parent_candidate_id": "cand_b2bcf06fe23b", "reason": "improve_current_best", "spent_rmb": 0.1291065, "remaining_rmb": 19.8708935}
+{"run_id": "coupon_20261118_064222", "candidate_id": "cand_823ecf19661f", "action": "candidate_complete", "reason": "single_round_complete", "candidate_status": "success", "usage_status": "reported"}
+{"run_id": "coupon_20261118_064222", "step": 14, "action": "improve", "parent_candidate_id": "cand_b2bcf06fe23b", "reason": "improve_current_best", "spent_rmb": 0.138058, "remaining_rmb": 19.861942}
+{"run_id": "coupon_20261118_064222", "candidate_id": "cand_23f6d5fe5571", "action": "candidate_complete", "reason": "single_round_complete", "candidate_status": "success", "usage_status": "reported"}
+{"run_id": "coupon_20261118_064222", "step": 15, "action": "draft", "parent_candidate_id": null, "reason": "stagnation_diversification", "spent_rmb": 0.149858, "remaining_rmb": 19.850142}
+{"run_id": "coupon_20261118_064222", "candidate_id": "cand_16f1095ab50d", "action": "candidate_complete", "reason": "single_round_complete", "candidate_status": "success", "usage_status": "reported"}
+{"run_id": "coupon_20261118_064222", "step": 16, "action": "draft", "parent_candidate_id": null, "reason": "stagnation_diversification", "spent_rmb": 0.164404, "remaining_rmb": 19.835596}
+{"run_id": "coupon_20261118_064222", "candidate_id": "cand_b76efcfc1e86", "action": "candidate_complete", "reason": "single_round_complete", "candidate_status": "success", "usage_status": "reported"}
+{"run_id": "coupon_20261118_064222", "step": 17, "action": "draft", "parent_candidate_id": null, "reason": "stagnation_diversification", "spent_rmb": 0.176924, "remaining_rmb": 19.823076}
+{"run_id": "coupon_20261118_064222", "candidate_id": "cand_ccb255fd17b5", "action": "candidate_complete", "reason": "single_round_complete", "candidate_status": "success", "usage_status": "reported"}
+{"run_id": "coupon_20261118_064222", "step": 18, "action": "draft", "parent_candidate_id": null, "reason": "stagnation_diversification", "spent_rmb": 0.1873345, "remaining_rmb": 19.8126655}
+{"run_id": "coupon_20261118_064222", "candidate_id": "cand_7d6b92099968", "action": "candidate_complete", "reason": "single_round_complete", "candidate_status": "success", "usage_status": "reported"}
+{"run_id": "coupon_20261118_064222", "step": 19, "action": "draft", "parent_candidate_id": null, "reason": "stagnation_diversification", "spent_rmb": 0.2004595, "remaining_rmb": 19.7995405}
+{"run_id": "coupon_20261118_064222", "candidate_id": "cand_5495db2d7d97", "action": "candidate_complete", "reason": "single_round_complete", "candidate_status": "success", "usage_status": "reported"}
+{"run_id": "coupon_20261118_064222", "step": 20, "action": "draft", "parent_candidate_id": null, "reason": "stagnation_diversification", "spent_rmb": 0.212316, "remaining_rmb": 19.787684}
+{"run_id": "coupon_20261118_064222", "candidate_id": "cand_e1476ec1fb34", "action": "candidate_complete", "reason": "single_round_complete", "candidate_status": "success", "usage_status": "reported"}
+{"run_id": "coupon_20261118_064222", "action": "stop", "reason": "max_steps_reached", "selected_candidate_id": "cand_b2bcf06fe23b", "spent_rmb": 0.222269}

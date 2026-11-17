@@ -12,3 +12,25 @@
 **决策：** 参考 AIDE 的任务目录和数据概览方式，让同一 SuperAgent 能处理多种分类输入格式，包括图像；训练和验证数据可供候选代码使用，测试数据仍只留给最终阶段。LLM 只接收数据摘要，不接收图像像素或本机路径。
 
 **对应执行：** 扩展数据加载器以支持 CSV、TSV、JSON/JSONL/NDJSON、NumPy 表格或图像数组、按类别目录组织的图像，以及带图像路径的表格清单；更新图像数据摘要和候选输入提示；搜索阶段任务清单只保存训练/验证路径，并对进入 LLM 上下文的本机路径做脱敏；改进文本/表格模态判别；更新接口说明、依赖和 README，并新增本记录文件。具体文件：src/superagent/contracts.py、src/superagent/data/loader.py、src/superagent/data/inspector.py、src/superagent/cli.py、src/superagent/controller/orchestrator.py、src/superagent/llm/prompts.py、requirements.txt、docs/interfaces.md、README.md、record.md。
+
+### 2026-11-18
+
+**决策：** 将单轮实验扩展为 AIDE 风格的完整自主循环：先产生多样化草拟方案，有限次修复失败方案，再改进当前最佳方案；到达预算、步数或两小时时限后自动锁定最佳验证方案，随后才使用测试集完成最终训练、预测与评估。模型改为学校 API 的 DeepSeek-V4.1-Flash。
+
+**对应执行：** 新增候选树读取和搜索策略，控制器在同一运行目录内执行多轮并累计预算，提示词根据 draft/debug/improve 动作约束生成内容，最终化模块合并训练与验证数据后只执行一次测试预测和评估。新增测试数据加载、最终预测运行、最终评估记录、两小时默认配置及 DeepSeek-V4.1-Flash 的课程日期价格条目。具体文件：configs/default.yaml、configs/aigc_api.yaml、configs/model_prices.yaml、src/superagent/contracts.py、src/superagent/data/loader.py、src/superagent/search/journal.py、src/superagent/controller/search_policy.py、src/superagent/controller/orchestrator.py、src/superagent/execution/runner.py、src/superagent/finalization/predictor.py、src/superagent/evaluation/scorer.py、src/superagent/llm/prompts.py、src/superagent/cli.py、README.md、docs/interfaces.md、record.md。
+
+### 2026-11-18
+
+**决策：** 正式调用与中断恢复必须保留可审计的费用边界；候选代码的普通文件访问范围限于本轮必要输入。总时限从启动开始计时，搜索阶段须为最终重训、预测、检查和日志保留时间。
+
+**对应执行：** 正式请求先写入 `pending` 模型调用记录，取得响应后写入同一调用编号的最终记录；恢复时仅统计每个调用编号的最新状态，任何未完成或无法取得用量的请求均停止后续调用。候选运行改在临时工作目录中执行，并仅复制候选代码、序列化训练/预测输入和 `superagent` 包；图像文件复制为无类别名的临时路径。命令入口将数据读取与最终化也计入总时限，恢复时按首次启动的墙钟时间续算，并核对任务说明、模态、数据规格和时限。更新接口说明和测试。具体文件：src/superagent/controller/orchestrator.py、src/superagent/execution/runner.py、src/superagent/cli.py、docs/interfaces.md、tests/test_single_round.py、tests/test_execution_base.py、record.md。
+
+**补充：** 已开始最终化的运行目录禁止使用 `--resume` 继续搜索，确保测试集访问后不再产生候选或改变方案选择。对应修改：src/superagent/cli.py、tests/test_single_round.py、record.md。
+
+**补充：** 候选子进程增加文件访问守卫，只允许临时工作目录和 Python 运行环境；不允许常规文件 API 读取项目测试目录、启动外部进程或建立网络连接。增加绝对路径读取被拒绝的测试。对应修改：src/superagent/execution/runner.py、tests/test_execution_base.py、docs/interfaces.md、record.md。
+
+### 2026-11-18
+
+**决策：** 将搜索和模型请求的默认重试/token 参数对齐 AIDE：瞬时 API 错误最多 5 次尝试、debug 深度 5、初始草拟 5 个、搜索最多 20 步；生成请求不指定输出 token 上限，采用服务端默认值。
+
+**对应执行：** 更新 `configs/default.yaml` 和 `configs/aigc_api.yaml`；AIGC 客户端增加对暂时性连接错误及 HTTP 429/5xx 的最多五次尝试，并在未配置输出上限时省略 `max_tokens` 参数。预算预检仍用独立的 8192 token 输出预留值估算，不作为请求上限。具体文件：configs/default.yaml、configs/aigc_api.yaml、src/superagent/cli.py、src/superagent/llm/client.py、src/superagent/controller/orchestrator.py、record.md。

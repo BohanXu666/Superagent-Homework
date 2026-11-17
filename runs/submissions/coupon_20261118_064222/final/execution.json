@@ -1,0 +1,9 @@
+{
+  "candidate_id": "final",
+  "status": "success",
+  "runtime_seconds": 5.1943,
+  "prediction_path": "final/test_predictions.json",
+  "stdout_path": "final/stdout.log",
+  "stderr_path": "final/stderr.log",
+  "error_summary": null
+}

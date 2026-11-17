@@ -68,3 +68,10 @@ class BudgetTracker:
         if self.logger:
             self.logger.record_model_call(record)
         return record.cost_rmb
+
+    def restore(self, spent_rmb, usage_unknown: bool = False) -> None:
+        spent = Decimal(str(spent_rmb))
+        if spent < 0 or spent > self.limit_rmb:
+            raise ValueError("Restored budget spend must be within the configured limit.")
+        self.spent_rmb = spent
+        self.usage_unknown = usage_unknown

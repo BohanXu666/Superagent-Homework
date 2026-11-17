@@ -18,6 +18,9 @@ probabilities. Match probability columns to task.class_labels order.
 For image tasks, path-based inputs use the image-path column named in the data summary; load
 them with Pillow inside the candidate process. Array-based inputs are NumPy arrays. Image pixels
 and local paths are not included in the model context.
+The workspace_contract.requested_action field is authoritative: draft must create a distinct
+baseline without a parent; debug must repair the supplied failed parent; improve must make one
+testable improvement to the supplied successful parent.
 If a selected parent is supplied, use action debug for an execution failure or improve for a
 successful parent, and set parent_candidate_id to that parent's ID. Without a parent, use draft
 and set parent_candidate_id to null. Do not report metrics, token counts, or costs."""
@@ -25,7 +28,13 @@ and set parent_candidate_id to null. Do not report metrics, token counts, or cos
 
 def build_request(context: LLMContext) -> dict[str, str]:
     payload = json.dumps(asdict(context), ensure_ascii=False, indent=2, default=str)
-    return {"system": SYSTEM_PROMPT, "user": payload}
+    action = context.workspace_contract.get("requested_action", "draft")
+    action_instruction = {
+        "draft": "Produce a materially different baseline strategy from earlier drafts where possible.",
+        "debug": "Preserve the parent approach and address the recorded execution failure.",
+        "improve": "Preserve the parent approach and make one focused improvement justified by validation history.",
+    }.get(action, "Follow the requested action.")
+    return {"system": f"{SYSTEM_PROMPT}\n\nCurrent action: {action}. {action_instruction}", "user": payload}
 
 
 def parse_proposal(content: str) -> ExperimentProposal:

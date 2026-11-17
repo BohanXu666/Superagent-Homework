@@ -1,0 +1,12 @@
+{
+  "run_id": "coupon_20261118_064222",
+  "status": "search_complete",
+  "stop_reason": "max_steps_reached",
+  "elapsed_seconds": 2290.1268,
+  "steps_completed": 20,
+  "spent_rmb": 0.222269,
+  "usage_status": "reported",
+  "selected_candidate_id": "cand_b2bcf06fe23b",
+  "selected_solution_path": "candidates/cand_b2bcf06fe23b/solution.py",
+  "selected_validation_metric": 0.7556650246305419
+}

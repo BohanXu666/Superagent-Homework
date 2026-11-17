@@ -96,6 +96,8 @@ ppai_project/
 
 `contracts.py` 定义各模块之间共享的数据格式。团队分工和接口约定分别记录在 `docs/team-plan.md` 和 `docs/interfaces.md`。每次运行的候选代码、指标、模型用量和结果保存在 `runs/`。
 
+record.md 记录团队确认的设计决策及相应代码改动。
+
 ## 课程任务数据
 
 | 任务 | 数据类型与目标 | 数据规模 | 指标 |
@@ -121,7 +123,7 @@ ppai_project/
 pip install -r requirements.txt
 ```
 
-当前阶段支持单轮 Mock 和学校 AIGC API 两种客户端。两种模式都只请求一次提案，再执行候选代码、检查预测并计算验证指标；失败后记录并停止，不自动修复或继续探索。Mock 是默认选项，不产生 API 费用。
+项目支持单轮 run 和完整 search 两种入口。run 只执行一次提案、候选执行和验证评分；search 按候选树自动循环，并在锁定候选后完成最终预测。Mock 是默认客户端，不产生 API 费用。
 
 从项目根目录运行一个 Mock 单轮实验：
 
@@ -131,14 +133,22 @@ python src/superagent/cli.py run --task-dir data/tasks/released/in_vehicle_coupo
 
 将任务目录替换为 `data/tasks/released/headlines_ctr` 可运行另一个发布任务。结果写入 `runs/local/<run_id>/`；CLI 只加载训练集和验证集，测试数据不进入本轮。
 
-学校 API 单轮验证使用 `DeepSeek-V4-Pro`，需要完整 API Key 值（Key ID 不够），并会产生实际费用。学校 API 默认配置使用 V2 地址和 `AIGC_API_KEY` 环境变量。请在 PowerShell 中运行以下脚本；Key 在隐藏输入中读取，只对该次进程有效，脚本结束后清除：
+完整运行使用 AIDE 风格的方案树循环：先生成多个 draft，有限次 debug 失败方案，再持续 improve 当前最佳有效方案。搜索停止后，程序自行选择验证集最佳候选，合并训练与验证数据重训一次，生成最终测试预测、格式检查和测试指标。测试集不会进入搜索提示词、候选比较或下一轮决策。
+
+\`\`\`powershell
+python src/superagent/cli.py search --client mock --task-dir data/tasks/released/in_vehicle_coupon_recommendation --time-limit-seconds 7200
+\`\`\`
+
+正式运行默认使用学校 API 模型 DeepSeek-V4.1-Flash。预算为每任务 ¥20；配置按 2026-10-21 标准价记录输入 ¥0.50 / 百万 token、输出 ¥2.00 / 百万 token。完整运行的默认总时限为两小时，其中最后十五分钟预留给最终训练、预测和保存结果。仅在尚未开始最终化时，才可对同一 --run-directory 使用 --resume；已记录的费用会恢复并继续计入同一预算。
+
+学校 API 完整运行使用 `DeepSeek-V4.1-Flash`，需要完整 API Key 值（Key ID 不够），并会产生实际费用。学校 API 默认配置使用 V2 地址和 `AIGC_API_KEY` 环境变量。请在 PowerShell 中运行以下脚本；Key 在隐藏输入中读取，只对该次进程有效，脚本结束后清除：
 
 ```powershell
 $secureKey = Read-Host "输入完整 AIGC API Key" -AsSecureString
 $keyPointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secureKey)
 try {
     $env:AIGC_API_KEY = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($keyPointer)
-    python src/superagent/cli.py run --client aigc --task-dir data/tasks/released/in_vehicle_coupon_recommendation --model DeepSeek-V4-Pro
+    python src/superagent/cli.py search --client aigc --task-dir data/tasks/released/in_vehicle_coupon_recommendation --model DeepSeek-V4.1-Flash --time-limit-seconds 7200
 } finally {
     Remove-Item Env:AIGC_API_KEY -ErrorAction SilentlyContinue
     [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($keyPointer)

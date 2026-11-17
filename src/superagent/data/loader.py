@@ -6,7 +6,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from superagent.contracts import DatasetSplit, DevelopmentData
+from superagent.contracts import DatasetSplit, DevelopmentData, FinalData
 
 
 IMAGE_SUFFIXES = {".bmp", ".gif", ".jpeg", ".jpg", ".png", ".tif", ".tiff", ".webp"}
@@ -40,28 +40,44 @@ def _npy_paths(folder: Path, split: str) -> tuple[Path, Path] | None:
     return None
 
 
-def _npy_split(folder: Path, split: str, paths: tuple[Path, Path]) -> DatasetSplit:
-    feature_path, label_path = paths
-    x = np.load(feature_path, allow_pickle=True)
-    y = np.asarray(np.load(label_path, allow_pickle=True)).reshape(-1)
+def _npy_feature_path(folder: Path, split: str) -> Path | None:
+    for variant in SPLIT_NAMES.get(split, (split,)):
+        for feature_prefix in ("C", "X", "features"):
+            path = folder / f"{feature_prefix}_{variant}.npy"
+            if path.is_file():
+                return path
+    return None
+
+
+def _npy_label_path(folder: Path, split: str) -> Path | None:
+    for variant in SPLIT_NAMES.get(split, (split,)):
+        for label_prefix in ("y", "labels"):
+            path = folder / f"{label_prefix}_{variant}.npy"
+            if path.is_file():
+                return path
+    return None
+
+
+def _features_from_npy(folder: Path, path: Path) -> tuple[Any, str]:
+    x = np.load(path, allow_pickle=True)
     if x.ndim == 2:
-        if len(x) != len(y):
-            raise ValueError(f"Invalid feature/label row count for {split}.")
-        features: Any = pd.DataFrame(x, columns=_feature_names(folder, x.shape[1]))
-        modality = "tabular"
-    elif x.ndim >= 3:
-        if len(x) != len(y):
-            raise ValueError(f"Invalid image/label row count for {split}.")
-        features, modality = x, "image"
-    elif x.ndim == 1 and len(x) == len(y):
+        return pd.DataFrame(x, columns=_feature_names(folder, x.shape[1])), "tabular"
+    if x.ndim >= 3:
+        return x, "image"
+    if x.ndim == 1:
         first = x[0] if len(x) else None
         if isinstance(first, (np.ndarray, list, tuple)) and np.asarray(first).ndim >= 2:
-            features, modality = x, "image"
-        else:
-            features = pd.DataFrame(x.reshape(-1, 1), columns=_feature_names(folder, 1))
-            modality = "tabular"
-    else:
-        raise ValueError(f"Invalid feature/label shape for {split}: {x.shape}.")
+            return x, "image"
+        return pd.DataFrame(x.reshape(-1, 1), columns=_feature_names(folder, 1)), "tabular"
+    raise ValueError(f"Unsupported NumPy feature shape: {x.shape}.")
+
+
+def _npy_split(folder: Path, split: str, paths: tuple[Path, Path]) -> DatasetSplit:
+    feature_path, label_path = paths
+    y = np.asarray(np.load(label_path, allow_pickle=True)).reshape(-1)
+    features, modality = _features_from_npy(folder, feature_path)
+    if len(features) != len(y):
+        raise ValueError(f"Invalid feature/label row count for {split}.")
     return DatasetSplit(split, features, pd.Series(y, name="label"), modality)
 
 
@@ -187,6 +203,62 @@ def _image_split_dirs(folder: Path) -> tuple[Path, Path] | None:
         if has_classes:
             return train_dir, validation_dir
     return None
+
+
+def _test_image_features(test_dir: Path) -> tuple[pd.DataFrame, pd.Series | None]:
+    class_dirs = [path for path in test_dir.iterdir() if path.is_dir()]
+    if class_dirs:
+        split = _image_folder_split(test_dir.parent, "test", test_dir)
+        return split.features, split.labels
+    paths = [str(path.resolve()) for path in sorted(test_dir.rglob("*"))
+             if path.is_file() and path.suffix.lower() in IMAGE_SUFFIXES]
+    if not paths:
+        raise ValueError(f"No supported images found under {test_dir}.")
+    return pd.DataFrame({"image_path": paths}), None
+
+
+def _combine_features(first: Any, second: Any) -> Any:
+    if isinstance(first, pd.DataFrame) and isinstance(second, pd.DataFrame):
+        return pd.concat([first, second], axis=0, ignore_index=True)
+    if isinstance(first, np.ndarray) and isinstance(second, np.ndarray):
+        return np.concatenate([first, second], axis=0)
+    raise TypeError("Train and validation features use incompatible storage types.")
+
+
+def load_final_data(task_dir: str | Path, target_column: str | None = None) -> FinalData:
+    """Load final training data and test features after a candidate has been selected."""
+    folder = Path(task_dir)
+    development = load_development_data(folder, target_column)
+    train_features = _combine_features(development.train.features, development.validation.features)
+    train_labels = pd.concat([development.train.labels, development.validation.labels], ignore_index=True)
+    test_feature_path = _npy_feature_path(folder, "test")
+    if test_feature_path:
+        test_features, _ = _features_from_npy(folder, test_feature_path)
+        test_label_path = _npy_label_path(folder, "test")
+        test_labels = (
+            pd.Series(np.asarray(np.load(test_label_path, allow_pickle=True)).reshape(-1), name="label")
+            if test_label_path else None
+        )
+    else:
+        test_table = _table_path(folder, "test")
+        if test_table:
+            frame = _read_table(test_table)
+            train_table = _table_path(folder, "train")
+            if train_table is None:
+                raise FileNotFoundError("Training table is required to identify the target column.")
+            target = _resolve_target_column(_read_table(train_table), target_column)
+            test_labels = frame[target].reset_index(drop=True) if target in frame.columns else None
+            test_features, _ = _resolve_image_paths(
+                frame.drop(columns=[target], errors="ignore"), folder
+            )
+        else:
+            test_dir = folder / "test"
+            if not test_dir.is_dir():
+                raise FileNotFoundError(f"Could not find test features under {folder}.")
+            test_features, test_labels = _test_image_features(test_dir)
+    if test_labels is not None and len(test_labels) != len(test_features):
+        raise ValueError("Test feature/label row count does not match.")
+    return FinalData(train_features, train_labels, test_features, test_labels)
 
 
 def load_development_data(task_dir: str | Path, target_column: str | None = None) -> DevelopmentData:

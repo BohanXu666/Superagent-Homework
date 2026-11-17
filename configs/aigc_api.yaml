@@ -1,5 +1,6 @@
 provider: "HKUST-GZ AIGC"
 base_url: "https://aigc-api.hkust-gz.edu.cn/api/v2"
 api_key_env: "AIGC_API_KEY"
-model: "DeepSeek-V4-Pro"
+model: "DeepSeek-V4.1-Flash"
 timeout_seconds: 360
+max_attempts: 5

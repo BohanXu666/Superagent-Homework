@@ -1,0 +1,46 @@
+Traceback (most recent call last):
+  File "D:\anaconda\Lib\site-packages\pandas\core\indexes\base.py", line 3812, in get_loc
+    return self._engine.get_loc(casted_key)
+           ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+  File "pandas/_libs/index.pyx", line 167, in pandas._libs.index.IndexEngine.get_loc
+  File "pandas/_libs/index.pyx", line 196, in pandas._libs.index.IndexEngine.get_loc
+  File "pandas/_libs/hashtable_class_helper.pxi", line 7088, in pandas._libs.hashtable.PyObjectHashTable.get_item
+  File "pandas/_libs/hashtable_class_helper.pxi", line 7096, in pandas._libs.hashtable.PyObjectHashTable.get_item
+KeyError: 0
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "<string>", line 58, in <module>
+    output = module.fit_predict(data["X_train"], data["y_train"], data["X_validation"], data["task_spec"])
+  File "C:\Users\bohan\AppData\Local\Temp\superagent_candidate_4rytjs7r\solution.py", line 21, in fit_predict
+    X_train[c] = pd.to_numeric(X_train[c], errors='coerce')
+                               ~~~~~~~^^^
+  File "D:\anaconda\Lib\site-packages\pandas\core\frame.py", line 4113, in __getitem__
+    indexer = self.columns.get_loc(key)
+  File "D:\anaconda\Lib\site-packages\pandas\core\indexes\base.py", line 3819, in get_loc
+    raise KeyError(key) from err
+KeyError: 0
+Traceback (most recent call last):
+  File "D:\anaconda\Lib\site-packages\pandas\core\indexes\base.py", line 3812, in get_loc
+    return self._engine.get_loc(casted_key)
+           ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+  File "pandas/_libs/index.pyx", line 167, in pandas._libs.index.IndexEngine.get_loc
+  File "pandas/_libs/index.pyx", line 196, in pandas._libs.index.IndexEngine.get_loc
+  File "pandas/_libs/hashtable_class_helper.pxi", line 7088, in pandas._libs.hashtable.PyObjectHashTable.get_item
+  File "pandas/_libs/hashtable_class_helper.pxi", line 7096, in pandas._libs.hashtable.PyObjectHashTable.get_item
+KeyError: 0
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "<string>", line 58, in <module>
+    output = module.fit_predict(data["X_train"], data["y_train"], data["X_validation"], data["task_spec"])
+  File "C:\Users\bohan\AppData\Local\Temp\superagent_candidate_4rytjs7r\solution.py", line 21, in fit_predict
+    X_train[c] = pd.to_numeric(X_train[c], errors='coerce')
+                               ~~~~~~~^^^
+  File "D:\anaconda\Lib\site-packages\pandas\core\frame.py", line 4113, in __getitem__
+    indexer = self.columns.get_loc(key)
+  File "D:\anaconda\Lib\site-packages\pandas\core\indexes\base.py", line 3819, in get_loc
+    raise KeyError(key) from err
+KeyError: 0

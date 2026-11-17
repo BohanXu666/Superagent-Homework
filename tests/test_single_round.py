@@ -14,10 +14,11 @@ sys.path.insert(0, str(ROOT / "src"))
 
 from superagent.contracts import LLMResponse, ModelCallRecord, TaskBundle
 from superagent.controller.budget import BudgetTracker, load_model_price
-from superagent.controller.orchestrator import run_single_round
-from superagent.data.loader import load_development_data
+from superagent.controller.orchestrator import run_search_loop, run_single_round
+from superagent.data.loader import load_development_data, load_final_data
+from superagent.finalization.predictor import finalize_candidate
 from superagent.llm.client import AIGCClient, MockLLMClient
-from superagent.cli import _infer_modality, _read_description, _task_splits
+from superagent.cli import _infer_modality, _read_description, _task_splits, _validate_resume
 from superagent.data.inspector import summarize_development_data
 
 
@@ -56,12 +57,53 @@ def test_mock_single_round_for_both_released_tasks() -> None:
         serialized = request_path.read_text(encoding="utf-8")
         assert "C_test.npy" not in serialized and "y_test.npy" not in serialized and "test.csv" not in serialized
         assert "test path" not in serialized and "test labels" not in serialized
-        call_record = json.loads((run_dir / "logs" / "model_calls.jsonl").read_text(encoding="utf-8"))
+        call_record = json.loads((run_dir / "logs" / "model_calls.jsonl").read_text(encoding="utf-8").splitlines()[-1])
         assert call_record["usage_status"] == "mock"
         assert call_record["input_tokens"] is None and call_record["output_tokens"] is None
         assert call_record["cost_rmb"] is None
         assert call_record["request_path"].startswith("logs/")
         assert not Path(call_record["request_path"]).is_absolute()
+
+
+def test_mock_search_loop_finalizes_after_selection() -> None:
+    task_dir = ROOT / "data" / "tasks" / "released" / "in_vehicle_coupon_recommendation"
+    data = load_development_data(task_dir)
+    task = _task(task_dir, data)
+    config = yaml.safe_load((ROOT / "configs" / "default.yaml").read_text(encoding="utf-8"))
+    config.update({"max_steps": 4, "max_runtime_seconds": 900, "finalization_reserve_seconds": 60})
+    run_dir = ROOT / "runs" / "tmp" / f"step4-search-{uuid.uuid4().hex}"
+    search = run_search_loop(task, data, MockLLMClient(), run_dir, config,
+                             ROOT / "configs" / "model_prices.yaml", project_root=ROOT)
+    assert search["status"] == "search_complete"
+    assert search["selected_solution_path"] is not None
+    manifest = json.loads((run_dir / "task_manifest.json").read_text(encoding="utf-8"))
+    assert "test" not in manifest["splits"]
+    final_data = load_final_data(task_dir)
+    final = finalize_candidate(
+        run_dir / search["selected_solution_path"], run_dir, final_data,
+        {"task_description": task.task_description, "problem_type": task.problem_type,
+         "modality": task.modality, "class_labels": list(task.class_labels), "metric": task.metric},
+        "prediction", config["candidate_timeout_seconds"],
+    )
+    assert final["status"] == "success"
+    assert final["prediction_check"]["valid"]
+    assert final["test_evaluation"]["split"] == "test"
+
+
+def test_resume_rejects_a_run_that_has_entered_finalization() -> None:
+    task_dir = ROOT / "data" / "tasks" / "released" / "in_vehicle_coupon_recommendation"
+    data = load_development_data(task_dir)
+    task = _task(task_dir, data)
+    run_dir = ROOT / "runs" / "tmp" / f"step4-finalized-{uuid.uuid4().hex}"
+    run_dir.mkdir(parents=True)
+    (run_dir / "task_manifest.json").write_text(json.dumps({
+        "task_id": task.task_id, "problem_type": task.problem_type, "metric": task.metric,
+        "splits": task.splits, "class_labels": list(task.class_labels),
+    }), encoding="utf-8")
+    (run_dir / "final").mkdir()
+    (run_dir / "final" / "predictions.csv").write_text("prediction\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="finalization has begun"):
+        _validate_resume(run_dir, task)
 
 
 def test_invalid_proposal_stops_without_candidate_execution() -> None:
@@ -176,7 +218,8 @@ def test_budget_preflight_uses_clients_actual_output_limit() -> None:
     data = load_development_data(task_dir)
     client = HighOutputLimitClient()
     config = yaml.safe_load((ROOT / "configs" / "default.yaml").read_text(encoding="utf-8"))
-    config.update({"budget_rmb": 0.11, "max_input_tokens": 32768, "max_output_tokens": 4096})
+    config.update({"model": "DeepSeek-V4-Pro", "budget_rmb": 0.11,
+                   "max_input_tokens": 32768, "max_output_tokens": 4096})
     run_dir = ROOT / "runs" / "tmp" / f"step3-output-budget-{uuid.uuid4().hex}"
 
     result = run_single_round(_task(task_dir, data), data, client, run_dir, config,
@@ -203,7 +246,7 @@ def test_billable_call_without_usage_stops_before_candidate_execution() -> None:
     )
     assert result["status"] == "usage_unavailable"
     assert not (run_dir / "candidates" / result["candidate_id"]).exists()
-    call_record = json.loads((run_dir / "logs" / "model_calls.jsonl").read_text(encoding="utf-8"))
+    call_record = json.loads((run_dir / "logs" / "model_calls.jsonl").read_text(encoding="utf-8").splitlines()[-1])
     assert call_record["usage_status"] == "unavailable"
     assert call_record["cost_rmb"] is None and call_record["input_tokens"] is None
 
@@ -252,7 +295,7 @@ def test_school_aigc_api_stub_completes_one_candidate_round(monkeypatch) -> None
     assert seen["request"].full_url.endswith("/api/v2/chat/completions")
     assert seen["timeout"] == 30
     assert result["status"] == "success" and result["action"] == "draft"
-    record = json.loads((run_dir / "logs" / "model_calls.jsonl").read_text(encoding="utf-8"))
+    record = json.loads((run_dir / "logs" / "model_calls.jsonl").read_text(encoding="utf-8").splitlines()[-1])
     assert record["provider"] == "HKUST-GZ AIGC"
     assert record["usage_status"] == "reported"
     assert record["input_tokens"] == 1200 and record["output_tokens"] == 350

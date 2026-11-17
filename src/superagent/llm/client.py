@@ -2,6 +2,7 @@
 import json
 import os
 import re
+import time
 import urllib.error
 import urllib.request
 from collections import Counter
@@ -62,13 +63,15 @@ class AIGCClient:
     provider = "HKUST-GZ AIGC"
 
     def __init__(self, base_url: str, api_key_env: str = "AIGC_API_KEY",
-                 timeout_seconds: int = 360, max_output_tokens: int = 8192) -> None:
-        if timeout_seconds <= 0 or max_output_tokens <= 0:
-            raise ValueError("API timeout and max_output_tokens must be positive.")
+                 timeout_seconds: int = 360, max_output_tokens: int | None = None,
+                 max_attempts: int = 5) -> None:
+        if timeout_seconds <= 0 or max_attempts <= 0 or (max_output_tokens is not None and max_output_tokens <= 0):
+            raise ValueError("API timeout, attempt count, and optional max_output_tokens must be positive.")
         self.base_url = base_url.rstrip("/")
         self.api_key_env = api_key_env
         self.timeout_seconds = timeout_seconds
         self.max_output_tokens = max_output_tokens
+        self.max_attempts = max_attempts
         if not os.environ.get(self.api_key_env):
             raise ValueError(f"Set {self.api_key_env} in this PowerShell process before selecting --client aigc.")
 
@@ -96,52 +99,60 @@ class AIGCClient:
         api_key = os.environ.get(self.api_key_env)
         if not api_key:
             raise RuntimeError(f"Environment variable {self.api_key_env} is no longer set.")
-        body = json.dumps({
+        payload = {
             "model": model,
             "messages": [
                 {"role": "system", "content": request["system"]},
                 {"role": "user", "content": request["user"]},
             ],
-            "max_tokens": self.max_output_tokens,
             "temperature": 0.2,
-        }, ensure_ascii=False).encode("utf-8")
-        http_request = urllib.request.Request(
-            f"{self.base_url}/chat/completions", data=body, method="POST",
-            headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
-        )
-        try:
-            with urllib.request.urlopen(http_request, timeout=self.timeout_seconds) as response:
-                payload = json.loads(response.read().decode("utf-8"))
-        except urllib.error.HTTPError as exc:
+        }
+        if self.max_output_tokens is not None:
+            payload["max_tokens"] = self.max_output_tokens
+        body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+        response_payload = None
+        last_error = None
+        for attempt in range(self.max_attempts):
+            http_request = urllib.request.Request(
+                f"{self.base_url}/chat/completions", data=body, method="POST",
+                headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
+            )
             try:
-                error_payload = json.loads(exc.read().decode("utf-8"))
+                with urllib.request.urlopen(http_request, timeout=self.timeout_seconds) as response:
+                    response_payload = json.loads(response.read().decode("utf-8"))
+                break
+            except urllib.error.HTTPError as exc:
+                try:
+                    error_payload = json.loads(exc.read().decode("utf-8"))
+                except (UnicodeDecodeError, json.JSONDecodeError):
+                    error_payload = {}
+                if exc.code in {429, 500, 502, 503, 504} and attempt + 1 < self.max_attempts:
+                    time.sleep(min(2 ** attempt, 8))
+                    continue
+                code = self._safe_error_code(error_payload)
+                detail = f" ({code})" if code else ""
+                return LLMResponse("", self.provider, model, status="error",
+                                   usage=self._usage(error_payload), error=f"AIGC API returned HTTP {exc.code}{detail}.")
+            except urllib.error.URLError as exc:
+                last_error = (f"timed out (socket timeout {self.timeout_seconds}s)" if isinstance(exc.reason, TimeoutError)
+                              else f"connection failed ({type(exc.reason).__name__})")
+            except TimeoutError:
+                last_error = f"timed out (socket timeout {self.timeout_seconds}s)"
+            except OSError as exc:
+                last_error = f"transport failed ({type(exc).__name__})"
             except (UnicodeDecodeError, json.JSONDecodeError):
-                error_payload = {}
-            code = self._safe_error_code(error_payload)
-            detail = f" ({code})" if code else ""
+                return LLMResponse("", self.provider, model, status="error",
+                                   error="AIGC API returned an invalid JSON response.")
+            if attempt + 1 < self.max_attempts:
+                time.sleep(min(2 ** attempt, 8))
+        if response_payload is None:
             return LLMResponse("", self.provider, model, status="error",
-                               usage=self._usage(error_payload), error=f"AIGC API returned HTTP {exc.code}{detail}.")
-        except urllib.error.URLError as exc:
-            if isinstance(exc.reason, TimeoutError):
-                detail = f"timed out (socket timeout {self.timeout_seconds}s)"
-            else:
-                detail = f"connection failed ({type(exc.reason).__name__})"
-            return LLMResponse("", self.provider, model, status="error",
-                               error=f"AIGC API {detail}.")
-        except TimeoutError:
-            return LLMResponse("", self.provider, model, status="error",
-                               error=f"AIGC API timed out (socket timeout {self.timeout_seconds}s).")
-        except OSError as exc:
-            return LLMResponse("", self.provider, model, status="error",
-                               error=f"AIGC API transport failed ({type(exc).__name__}).")
-        except (UnicodeDecodeError, json.JSONDecodeError):
-            return LLMResponse("", self.provider, model, status="error",
-                               error="AIGC API returned an invalid JSON response.")
+                               error=f"AIGC API {last_error or 'request failed'} after {self.max_attempts} attempts.")
 
-        usage = self._usage(payload)
-        choices = payload.get("choices")
+        usage = self._usage(response_payload)
+        choices = response_payload.get("choices")
         if not isinstance(choices, list) or not choices:
-            return LLMResponse("", self.provider, str(payload.get("model", model)), status="error",
+            return LLMResponse("", self.provider, str(response_payload.get("model", model)), status="error",
                                usage=usage, error="AIGC API response contained no choices.")
         choice = choices[0]
         message = choice.get("message", {})
@@ -160,7 +171,7 @@ class AIGCClient:
             details = f"content_type={type(raw_content).__name__}"
             if isinstance(finish_reason, str) and re.fullmatch(r"[A-Za-z0-9_.-]{1,64}", finish_reason):
                 details += f", finish_reason={finish_reason}"
-            return LLMResponse("", self.provider, str(payload.get("model", model)), status="error",
+            return LLMResponse("", self.provider, str(response_payload.get("model", model)), status="error",
                                usage=usage, error=f"AIGC API response contained no text content ({details}).")
-        return LLMResponse(content, self.provider, str(payload.get("model", model)),
+        return LLMResponse(content, self.provider, str(response_payload.get("model", model)),
                            status="success", usage=usage)

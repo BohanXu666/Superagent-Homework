@@ -4,6 +4,7 @@ import json
 import os
 import re
 import sys
+import time
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
@@ -14,7 +15,7 @@ if __package__ in {None, ""}:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from superagent.contracts import TaskBundle
-from superagent.controller.orchestrator import run_single_round
+from superagent.controller.orchestrator import run_search_loop, run_single_round
 from superagent.data.inspector import summarize_development_data
 from superagent.data.loader import (
     _image_split_dirs,
@@ -22,8 +23,10 @@ from superagent.data.loader import (
     _read_table,
     _resolve_target_column,
     _table_path,
+    load_final_data,
     load_development_data,
 )
+from superagent.finalization.predictor import finalize_candidate
 from superagent.llm.client import AIGCClient, MockLLMClient
 
 
@@ -107,17 +110,58 @@ def _task_splits(task_dir: Path, target_column: str | None) -> dict:
     raise FileNotFoundError(f"Could not describe supported task inputs under {task_dir}.")
 
 
+def _validate_resume(run_directory: Path, task: TaskBundle,
+                     max_runtime_seconds: int | None = None) -> float:
+    final_directory = run_directory / "final"
+    if final_directory.is_dir() and any(final_directory.iterdir()):
+        raise ValueError(
+            "Cannot resume: finalization has begun, so the test split may already have been accessed. "
+            "Start a new run directory instead."
+        )
+    manifest_path = run_directory / "task_manifest.json"
+    if not manifest_path.is_file():
+        raise FileNotFoundError("Cannot resume: task_manifest.json is missing.")
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    started_at = manifest.get("run_started_at_unix")
+    if not isinstance(started_at, (int, float)):
+        raise ValueError("Cannot resume: the original run start time is missing.")
+    expected_splits = {name: split for name, split in task.splits.items() if name in {"train", "validation"}}
+    if (
+        manifest.get("task_id") != task.task_id
+        or manifest.get("task_description") != task.task_description
+        or manifest.get("problem_type") != task.problem_type
+        or manifest.get("modality") != task.modality
+        or manifest.get("metric") != task.metric
+        or manifest.get("splits") != expected_splits
+        or [str(value) for value in manifest.get("class_labels", [])] != [str(value) for value in task.class_labels]
+        or (max_runtime_seconds is not None and manifest.get("max_runtime_seconds") != max_runtime_seconds)
+    ):
+        raise ValueError("Cannot resume: the task does not match the existing run directory.")
+    return float(started_at)
+
+
 def _run(args: argparse.Namespace) -> int:
+    session_started = time.monotonic()
     defaults_path = PROJECT_ROOT / "configs" / "default.yaml"
     price_path = PROJECT_ROOT / "configs" / "model_prices.yaml"
     config = yaml.safe_load(defaults_path.read_text(encoding="utf-8")) or {}
+    if getattr(args, "time_limit_seconds", None):
+        total_seconds = args.time_limit_seconds
+        config["max_runtime_seconds"] = total_seconds
+        config["finalization_reserve_seconds"] = min(
+            int(config.get("finalization_reserve_seconds", 900)),
+            max(int(config["candidate_timeout_seconds"]), total_seconds // 4),
+        )
+    if getattr(args, "max_steps", None):
+        config["max_steps"] = args.max_steps
     if args.client == "aigc":
         api_config = yaml.safe_load((PROJECT_ROOT / "configs" / "aigc_api.yaml").read_text(encoding="utf-8")) or {}
         model = args.model or api_config["model"]
         config["model"] = model
         client = AIGCClient(
             api_config["base_url"], api_config.get("api_key_env", "AIGC_API_KEY"),
-            int(api_config.get("timeout_seconds", 360)), int(config.get("max_output_tokens", 8192)),
+            int(api_config.get("timeout_seconds", 360)), config.get("max_output_tokens"),
+            int(api_config.get("max_attempts", 5)),
         )
     else:
         client = MockLLMClient()
@@ -144,31 +188,88 @@ def _run(args: argparse.Namespace) -> int:
     run_directory = Path(args.run_directory) if args.run_directory else PROJECT_ROOT / "runs" / "local" / run_id
     if not run_directory.is_absolute():
         run_directory = (PROJECT_ROOT / run_directory).resolve()
-    if run_directory.exists() and any(run_directory.iterdir()):
+    if run_directory.exists() and any(run_directory.iterdir()) and not (
+        args.command == "search" and args.resume
+    ):
         raise FileExistsError(f"Run directory already contains files: {run_directory}")
-    result = run_single_round(task, data, client, run_directory, config, price_path,
-                              project_root=PROJECT_ROOT)
+    original_started_at = time.time()
+    if args.command == "search" and args.resume:
+        original_started_at = _validate_resume(
+            run_directory, task, int(config["max_runtime_seconds"])
+        )
+    config["_run_started_at_unix"] = original_started_at
+    elapsed_before_session = max(0.0, time.time() - original_started_at)
+    if args.command == "search":
+        search = run_search_loop(task, data, client, run_directory, config, price_path,
+                                 project_root=PROJECT_ROOT,
+                                 started_at=session_started - elapsed_before_session)
+        result = {"search": search, "final": None}
+        if search["selected_solution_path"]:
+            remaining = int(config["max_runtime_seconds"] - (
+                elapsed_before_session + time.monotonic() - session_started
+            ))
+            if remaining <= 0:
+                result["final"] = {"status": "time_exhausted"}
+                print(json.dumps(result, ensure_ascii=False, indent=2, default=str))
+                return 1
+            final_data = load_final_data(task_dir, target_column=target_column)
+            remaining = int(config["max_runtime_seconds"] - (
+                elapsed_before_session + time.monotonic() - session_started
+            ))
+            if remaining <= 0:
+                result["final"] = {"status": "time_exhausted"}
+                print(json.dumps(result, ensure_ascii=False, indent=2, default=str))
+                return 1
+            task_spec = {
+                "task_description": task.task_description,
+                "problem_type": task.problem_type,
+                "modality": task.modality,
+                "class_labels": list(task.class_labels),
+                "metric": task.metric,
+            }
+            result["final"] = finalize_candidate(
+                run_directory / search["selected_solution_path"],
+                run_directory, final_data, task_spec, args.prediction_column,
+                min(int(config["candidate_timeout_seconds"]), remaining),
+            )
+        success = search["selected_solution_path"] is not None and result["final"]["status"] == "success"
+    else:
+        result = run_single_round(task, data, client, run_directory, config, price_path,
+                                  project_root=PROJECT_ROOT)
+        success = result["status"] == "success"
     print(json.dumps(result, ensure_ascii=False, indent=2, default=str))
-    return 0 if result["status"] == "success" else 1
+    return 0 if success else 1
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Run one proposal, candidate execution, and validation scoring pass.")
     subparsers = parser.add_subparsers(dest="command", required=True)
-    run = subparsers.add_parser("run", help="Run exactly one candidate round with Mock or HKUST(GZ) AIGC API.")
-    run.add_argument("--client", choices=("mock", "aigc"), default="mock",
-                     help="mock is free and default; aigc sends one paid request using AIGC_API_KEY.")
-    run.add_argument("--model", help="School API model name; must have a price entry in model_prices.yaml.")
-    run.add_argument("--task-dir", required=True, help="Released task directory; only train and validation files are loaded.")
-    run.add_argument("--task-id", help="Logging identifier only; it does not select a solution.")
-    run.add_argument("--task-description", help="Optional task text; test-specific sentences are filtered out.")
-    run.add_argument("--target-column", help="Target column for table inputs; common label names are inferred.")
-    run.add_argument("--modality", choices=("tabular", "text", "image", "mixed"))
-    run.add_argument("--metric", default="accuracy")
-    run.add_argument("--direction", choices=("maximize", "minimize"), default="maximize")
-    run.add_argument("--run-id")
-    run.add_argument("--run-directory", help="Run directory; defaults to runs/local/<run_id>.")
-    run.set_defaults(handler=_run)
+    for name, help_text in (
+        ("run", "Run exactly one candidate round with Mock or HKUST(GZ) AIGC API."),
+        ("search", "Run the autonomous AIDE-style search loop, then finalize and evaluate once on test data."),
+    ):
+        run = subparsers.add_parser(name, help=help_text)
+        run.add_argument("--client", choices=("mock", "aigc"), default="mock",
+                         help="mock is free and default; aigc sends paid requests using AIGC_API_KEY.")
+        run.add_argument("--model", help="School API model name; must have a price entry in model_prices.yaml.")
+        run.add_argument("--task-dir", required=True, help="Released task directory.")
+        run.add_argument("--task-id", help="Logging identifier only; it does not select a solution.")
+        run.add_argument("--task-description", help="Optional task text; test-specific sentences are filtered out.")
+        run.add_argument("--target-column", help="Target column for table inputs; common label names are inferred.")
+        run.add_argument("--modality", choices=("tabular", "text", "image", "mixed"))
+        run.add_argument("--metric", default="accuracy")
+        run.add_argument("--direction", choices=("maximize", "minimize"), default="maximize")
+        run.add_argument("--run-id")
+        run.add_argument("--run-directory", help="Run directory; defaults to runs/local/<run_id>.")
+        if name == "search":
+            run.add_argument("--time-limit-seconds", type=int,
+                             help="Total run limit including finalization; defaults to 7200.")
+            run.add_argument("--max-steps", type=int, help="Override the configured maximum candidate count.")
+            run.add_argument("--prediction-column", default="prediction",
+                             help="Single output column name for final predictions.csv.")
+            run.add_argument("--resume", action="store_true",
+                             help="Resume an interrupted search in --run-directory and restore logged budget.")
+        run.set_defaults(handler=_run)
     args = parser.parse_args(argv)
     try:
         return args.handler(args)

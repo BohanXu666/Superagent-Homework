@@ -1,6 +1,20 @@
 pricing_date: "2026-10-21"
 currency: RMB
 models:
+  DeepSeek-V4.1-Flash:
+    pricing_date: "2026-10-21"
+    provider: "HKUST-GZ AIGC"
+    price_source_url: "https://docs.hpc.hkust-gz.edu.cn/docs/aigc/api-model-list/"
+    price_basis: "HKUST(GZ) standard API price for DeepSeek-V4.1-Flash-1017; no cache discount, promotion, or free quota."
+    input_price_per_million: 0.50
+    output_price_per_million: 2.00
+  DeepSeek-V4.1-Flash-1017:
+    pricing_date: "2026-10-21"
+    provider: "HKUST-GZ AIGC"
+    price_source_url: "https://docs.hpc.hkust-gz.edu.cn/docs/aigc/api-model-list/"
+    price_basis: "Backend version for the DeepSeek-V4.1-Flash API alias; same standard price."
+    input_price_per_million: 0.50
+    output_price_per_million: 2.00
   DeepSeek-V4-Pro:
     pricing_date: "2026-10-21"
     provider: "HKUST-GZ AIGC"

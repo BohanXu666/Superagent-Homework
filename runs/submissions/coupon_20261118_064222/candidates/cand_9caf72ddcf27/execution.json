@@ -1,0 +1,9 @@
+{
+  "candidate_id": "cand_9caf72ddcf27",
+  "status": "success",
+  "runtime_seconds": 3.153,
+  "prediction_path": "candidates/cand_9caf72ddcf27/predictions.json",
+  "stdout_path": "candidates/cand_9caf72ddcf27/stdout.log",
+  "stderr_path": "candidates/cand_9caf72ddcf27/stderr.log",
+  "error_summary": null
+}

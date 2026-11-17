@@ -2,8 +2,10 @@
 import json
 import os
 import re
+import time
 import uuid
 from datetime import datetime, timezone
+from decimal import Decimal
 from pathlib import Path
 from typing import Any, Sequence
 
@@ -15,13 +17,16 @@ from superagent.contracts import (
     ModelCallRecord,
     OutputSpec,
     PredictionOutput,
+    SearchDecision,
     TaskBundle,
 )
 from superagent.controller.budget import BudgetTracker, load_model_price
+from superagent.controller.search_policy import choose_next_action
 from superagent.data.inspector import summarize_development_data
 from superagent.evaluation.scorer import score_predictions
 from superagent.execution.runner import CandidateRunner
 from superagent.llm.prompts import build_request, parse_proposal
+from superagent.search.journal import best_candidate, load_candidates
 from superagent.tools.prediction_validator import write_predictions_csv
 from superagent.tracking.run_logger import RunLogger
 
@@ -29,6 +34,30 @@ from superagent.tracking.run_logger import RunLogger
 def _write_json(path: Path, value: Any) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(value, ensure_ascii=False, indent=2, default=str), encoding="utf-8")
+
+
+def _restore_budget(run_root: Path, budget: BudgetTracker) -> None:
+    path = run_root / "logs" / "model_calls.jsonl"
+    if not path.is_file():
+        return
+    latest: dict[str, dict[str, Any]] = {}
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        record = json.loads(line)
+        latest[str(record.get("call_id"))] = record
+    spent = Decimal("0")
+    unknown = False
+    for record in latest.values():
+        if record.get("usage_status") == "unavailable":
+            unknown = True
+        elif record.get("usage_status") == "reported":
+            value = record.get("cost_rmb")
+            if value is None:
+                unknown = True
+            else:
+                spent += Decimal(str(value))
+    budget.restore(spent, unknown)
 
 
 def _history_parent(history: Sequence[dict[str, Any]], metric: dict[str, Any]) -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
@@ -127,6 +156,10 @@ def run_single_round(
     price_config: str | Path,
     history: Sequence[dict[str, Any]] = (),
     project_root: str | Path | None = None,
+    decision: SearchDecision | None = None,
+    budget: BudgetTracker | None = None,
+    step_index: int = 1,
+    max_steps: int = 1,
 ) -> dict[str, Any]:
     """Run one model proposal and one deterministic validation attempt."""
     run_root = Path(run_directory).resolve()
@@ -137,6 +170,8 @@ def run_single_round(
     _write_json(run_root / "data_summary.json", summary)
     _write_json(run_root / "task_manifest.json", {
         "run_id": run_id, "task_id": task.task_id,
+        "run_started_at_unix": config.get("_run_started_at_unix", time.time()),
+        "max_runtime_seconds": config.get("max_runtime_seconds"),
         "task_description": _prompt_safe_description(task.task_description),
         "problem_type": task.problem_type, "modality": task.modality,
         "class_labels": list(task.class_labels), "metric": task.metric,
@@ -144,7 +179,22 @@ def run_single_round(
                    if name in {"train", "validation"}},
     })
     history = _normalize_history(history, project_root)
-    parent, best = _history_parent(history, task.metric)
+    default_parent, best = _history_parent(history, task.metric)
+    parent = default_parent
+    expected_action = "draft" if parent is None else (
+        "debug" if parent["execution_status"] in {"error", "timeout"} else "improve"
+    )
+    if decision is not None:
+        expected_action = decision.action
+        if decision.parent_candidate_id is None:
+            parent = None
+        else:
+            parent = next(
+                (record for record in history if record.get("candidate_id") == decision.parent_candidate_id),
+                None,
+            )
+            if parent is None:
+                raise ValueError("Search decision references an unknown parent candidate.")
     parent_summary = None
     if parent:
         parent_summary = {
@@ -161,8 +211,10 @@ def run_single_round(
         "class_labels": list(task.class_labels),
         "metric": task.metric,
     }
-    max_output_tokens = int(getattr(client, "max_output_tokens", config.get("max_output_tokens", 8192)))
-    budget = BudgetTracker(config.get("budget_rmb", 20.0), logger)
+    configured_output_tokens = getattr(client, "max_output_tokens", config.get("max_output_tokens"))
+    max_output_tokens = int(configured_output_tokens) if configured_output_tokens is not None else None
+    budget_output_tokens = max_output_tokens or int(config.get("budget_output_token_reserve", 8192))
+    budget = budget or BudgetTracker(config.get("budget_rmb", 20.0), logger)
     context = LLMContext(
         task=task_context,
         data_summary=summary,
@@ -172,6 +224,7 @@ def run_single_round(
             "data_access": "The process receives train_features, train_labels, and validation features only.",
             "task_spec_fields": ["task_description", "problem_type", "modality", "class_labels", "metric"],
             "parent_candidate": parent_summary,
+            "requested_action": expected_action,
         },
         available_tools=[
             {"name": "CandidateRunner", "description": "Run one candidate on train data and predict validation rows."},
@@ -181,9 +234,9 @@ def run_single_round(
         history_summary=_history_summary(history),
         best_candidate=({key: best.get(key) for key in ("candidate_id", "validation_metric_value", "runtime_seconds")}
                         if best else None),
-        budget={"limit_rmb": float(budget.limit_rmb), "spent_rmb": 0.0,
-                "remaining_rmb": float(budget.limit_rmb), "steps_used": 0,
-                "max_steps": 1, "max_output_tokens": max_output_tokens},
+        budget={"limit_rmb": float(budget.limit_rmb), "spent_rmb": float(budget.spent_rmb),
+                "remaining_rmb": budget.remaining_rmb, "steps_used": step_index - 1,
+                "max_steps": max_steps, "max_output_tokens": max_output_tokens},
     )
     request = build_request(context)
     call_id, candidate_id = f"call_{uuid.uuid4().hex[:12]}", f"cand_{uuid.uuid4().hex[:12]}"
@@ -193,7 +246,7 @@ def run_single_round(
         expected_provider = getattr(client, "provider", None)
         worst_case_prices = load_model_price(price_config, configured_model, expected_provider=expected_provider)
         can_afford = budget.can_afford(
-            int(config.get("max_input_tokens", 32768)), max_output_tokens,
+            int(config.get("max_input_tokens", 32768)), budget_output_tokens,
             worst_case_prices["input_price_per_million"], worst_case_prices["output_price_per_million"],
         )
         if not can_afford:
@@ -203,6 +256,19 @@ def run_single_round(
             logger.record_decision({"run_id": run_id, "candidate_id": candidate_id,
                                     "action": "stop", "reason": "budget_exhausted"})
             return result
+    pending_response = {"content": "", "provider": getattr(client, "provider", "unknown"),
+                        "model": configured_model, "status": "pending", "usage": None, "error": None}
+    request_path, response_path = logger.save_model_exchange(call_id, request, pending_response)
+    if billable:
+        logger.record_model_call({
+            "call_id": call_id, "run_id": run_id, "candidate_id": candidate_id,
+            "purpose": "experiment_proposal", "provider": getattr(client, "provider", "unknown"),
+            "model": configured_model, "timestamp": datetime.now(timezone.utc).isoformat(),
+            "status": "pending", "input_tokens": None, "output_tokens": None,
+            "input_price_per_million": None, "output_price_per_million": None,
+            "pricing_date": None, "cost_rmb": None, "request_path": request_path,
+            "response_path": response_path, "usage_status": "unavailable",
+        })
     response: Any
     try:
         response = client.complete(request, configured_model)
@@ -245,9 +311,6 @@ def run_single_round(
         return result
     try:
         proposal = parse_proposal(response.content)
-        expected_action = "draft" if parent is None else (
-            "debug" if parent["execution_status"] in {"error", "timeout"} else "improve"
-        )
         if proposal.action != expected_action:
             raise ValueError(f"Expected action {expected_action!r} for the selected parent.")
         expected_parent = parent["candidate_id"] if parent else None
@@ -301,7 +364,94 @@ def run_single_round(
                           "hypothesis": proposal.hypothesis, "change_summary": proposal.change_summary}
     logger.record_candidate_result(result)
     logger.record_decision({"run_id": run_id, "candidate_id": candidate_id,
-                            "action": "stop", "reason": "single_round_complete",
+                            "action": "candidate_complete", "reason": "single_round_complete",
                             "candidate_status": result["status"], "usage_status": call_record.usage_status})
     return result
+
+
+def run_search_loop(
+    task: TaskBundle,
+    data: DevelopmentData,
+    client: Any,
+    run_directory: str | Path,
+    config: dict[str, Any],
+    price_config: str | Path,
+    project_root: str | Path | None = None,
+    started_at: float | None = None,
+) -> dict[str, Any]:
+    """Run the AIDE-style solution-tree search until a deterministic stop condition."""
+    run_root = Path(run_directory).resolve()
+    run_root.mkdir(parents=True, exist_ok=True)
+    logger = RunLogger(run_root)
+    run_id = run_root.name
+    budget = BudgetTracker(config.get("budget_rmb", 20.0), logger)
+    _restore_budget(run_root, budget)
+    started = started_at if started_at is not None else time.monotonic()
+    total_seconds = int(config.get("max_runtime_seconds", 7200))
+    reserve_seconds = max(
+        int(config.get("finalization_reserve_seconds", 900)),
+        int(config.get("candidate_timeout_seconds", 300)),
+    )
+    search_deadline = started + max(0, total_seconds - reserve_seconds)
+    worst_round_seconds = int(getattr(client, "timeout_seconds", 0)) + int(
+        config.get("candidate_timeout_seconds", 300)
+    )
+    max_steps = int(config.get("max_steps", 18))
+    stop_reason = "unknown"
+    while True:
+        records = load_candidates(run_root)
+        if time.monotonic() >= search_deadline:
+            stop_reason = "time_reserve_reached"
+            break
+        if time.monotonic() + worst_round_seconds > search_deadline:
+            stop_reason = "time_reserve_reached"
+            break
+        if budget.usage_unknown:
+            stop_reason = "usage_unavailable"
+            break
+        decision = choose_next_action(records, task.metric, {**config, "max_steps": max_steps})
+        if decision.action == "stop":
+            stop_reason = decision.reason
+            break
+        logger.record_decision({
+            "run_id": run_id,
+            "step": len(records) + 1,
+            "action": decision.action,
+            "parent_candidate_id": decision.parent_candidate_id,
+            "reason": decision.reason,
+            "spent_rmb": float(budget.spent_rmb),
+            "remaining_rmb": budget.remaining_rmb,
+        })
+        result = run_single_round(
+            task, data, client, run_root, config, price_config, records, project_root,
+            decision, budget, len(records) + 1, max_steps,
+        )
+        if result["status"] in {
+            "budget_exhausted", "model_call_error", "usage_unavailable", "invalid_proposal",
+        }:
+            stop_reason = result["status"]
+            break
+    records = load_candidates(run_root)
+    selected = best_candidate(records, task.metric)
+    summary = {
+        "run_id": run_id,
+        "status": "search_complete" if selected else "search_incomplete",
+        "stop_reason": stop_reason,
+        "elapsed_seconds": round(time.monotonic() - started, 4),
+        "steps_completed": len(records),
+        "spent_rmb": float(budget.spent_rmb) if not budget.usage_unknown else None,
+        "usage_status": "unavailable" if budget.usage_unknown else "reported",
+        "selected_candidate_id": selected.get("candidate_id") if selected else None,
+        "selected_solution_path": selected.get("solution_path") if selected else None,
+        "selected_validation_metric": selected.get("validation_metric_value") if selected else None,
+    }
+    _write_json(run_root / "search_summary.json", summary)
+    logger.record_decision({
+        "run_id": run_id,
+        "action": "stop",
+        "reason": stop_reason,
+        "selected_candidate_id": summary["selected_candidate_id"],
+        "spent_rmb": summary["spent_rmb"],
+    })
+    return summary
 
