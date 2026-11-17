@@ -1,2 +1,139 @@
-"""Unified command-line entry point."""
+"""Command-line entry point for one proposal and validation experiment."""
+import argparse
+import json
+import os
+import re
+import sys
+import uuid
+from datetime import datetime, timezone
+from pathlib import Path
+
+import yaml
+
+if __package__ in {None, ""}:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from superagent.contracts import TaskBundle
+from superagent.controller.orchestrator import run_single_round
+from superagent.data.inspector import summarize_development_data
+from superagent.data.loader import load_development_data
+from superagent.llm.client import AIGCClient, MockLLMClient
+
+
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+
+
+def _read_description(task_dir: Path, override: str | None) -> str:
+    if override:
+        source = override
+    else:
+        readme = next((task_dir / name for name in ("README.md", "Readme.md") if (task_dir / name).is_file()), None)
+        if readme is None:
+            raise FileNotFoundError("Task README.md or Readme.md is required, or pass --task-description.")
+        source = readme.read_text(encoding="utf-8")
+    sentences = re.split(r"(?<=[.!?])\s+", source.strip())
+    allowed = [re.sub(r"\s+", " ", item.strip()) for item in sentences
+               if item.strip() and not re.search(r"\btest\b|test\.csv|y_test|c_test", item, re.I)]
+    if not allowed:
+        raise ValueError("No task-description text remains after removing test-specific instructions.")
+    return " ".join(allowed)
+
+
+def _infer_modality(summary: dict) -> str:
+    text_columns = summary["train"].get("text_length", {})
+    if any(item.get("mean_chars", 0) >= 20 for item in text_columns.values()):
+        return "text"
+    return "tabular"
+
+
+def _labels_from_train(data) -> tuple:
+    labels = data.train.labels.drop_duplicates().tolist()
+    labels = [value.item() if hasattr(value, "item") else value for value in labels]
+    return tuple(sorted(labels, key=str))
+
+
+def _task_splits(task_dir: Path, target_column: str) -> dict:
+    relative = Path(os.path.relpath(task_dir.resolve(), PROJECT_ROOT.resolve())).as_posix()
+    if (task_dir / "C_train.npy").exists():
+        return {
+            "train": {"features_path": f"{relative}/C_train.npy", "labels_path": f"{relative}/y_train.npy"},
+            "validation": {"features_path": f"{relative}/C_val.npy", "labels_path": f"{relative}/y_val.npy"},
+            "test": {"features_path": f"{relative}/C_test.npy", "labels_path": f"{relative}/y_test.npy"},
+        }
+    return {"train": {"table_path": f"{relative}/train.csv", "target_column": target_column},
+            "validation": {"table_path": f"{relative}/val.csv", "target_column": target_column},
+            "test": {"table_path": f"{relative}/test.csv", "target_column": target_column}}
+
+
+def _run(args: argparse.Namespace) -> int:
+    defaults_path = PROJECT_ROOT / "configs" / "default.yaml"
+    price_path = PROJECT_ROOT / "configs" / "model_prices.yaml"
+    config = yaml.safe_load(defaults_path.read_text(encoding="utf-8")) or {}
+    if args.client == "aigc":
+        api_config = yaml.safe_load((PROJECT_ROOT / "configs" / "aigc_api.yaml").read_text(encoding="utf-8")) or {}
+        model = args.model or api_config["model"]
+        config["model"] = model
+        client = AIGCClient(
+            api_config["base_url"], api_config.get("api_key_env", "AIGC_API_KEY"),
+            int(api_config.get("timeout_seconds", 360)), int(config.get("max_output_tokens", 8192)),
+        )
+    else:
+        client = MockLLMClient()
+        if args.model:
+            config["model"] = args.model
+    task_dir = Path(args.task_dir).resolve()
+    target_column = args.target_column
+    data = load_development_data(task_dir, target_column=target_column)
+    summary = summarize_development_data(data)
+    metric_name = args.metric.lower().replace("-", "_")
+    prediction_input = "probabilities" if metric_name in {"roc_auc", "log_loss"} else "labels"
+    metric = {"name": metric_name, "direction": args.direction,
+              "prediction_input": prediction_input, "parameters": {}}
+    task = TaskBundle(
+        task_id=args.task_id or task_dir.name,
+        task_description=_read_description(task_dir, args.task_description),
+        problem_type="classification",
+        modality=args.modality or _infer_modality(summary),
+        class_labels=_labels_from_train(data),
+        metric=metric,
+        splits=_task_splits(task_dir, target_column),
+    )
+    run_id = args.run_id or f"run_{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}_{uuid.uuid4().hex[:8]}"
+    run_directory = Path(args.run_directory) if args.run_directory else PROJECT_ROOT / "runs" / "local" / run_id
+    if not run_directory.is_absolute():
+        run_directory = (PROJECT_ROOT / run_directory).resolve()
+    if run_directory.exists() and any(run_directory.iterdir()):
+        raise FileExistsError(f"Run directory already contains files: {run_directory}")
+    result = run_single_round(task, data, client, run_directory, config, price_path,
+                              project_root=PROJECT_ROOT)
+    print(json.dumps(result, ensure_ascii=False, indent=2, default=str))
+    return 0 if result["status"] == "success" else 1
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Run one proposal, candidate execution, and validation scoring pass.")
+    subparsers = parser.add_subparsers(dest="command", required=True)
+    run = subparsers.add_parser("run", help="Run exactly one candidate round with Mock or HKUST(GZ) AIGC API.")
+    run.add_argument("--client", choices=("mock", "aigc"), default="mock",
+                     help="mock is free and default; aigc sends one paid request using AIGC_API_KEY.")
+    run.add_argument("--model", help="School API model name; must have a price entry in model_prices.yaml.")
+    run.add_argument("--task-dir", required=True, help="Released task directory; only train and validation files are loaded.")
+    run.add_argument("--task-id", help="Logging identifier only; it does not select a solution.")
+    run.add_argument("--task-description", help="Optional task text; test-specific sentences are filtered out.")
+    run.add_argument("--target-column", default="label_pairwise")
+    run.add_argument("--modality", choices=("tabular", "text", "image", "mixed"))
+    run.add_argument("--metric", default="accuracy")
+    run.add_argument("--direction", choices=("maximize", "minimize"), default="maximize")
+    run.add_argument("--run-id")
+    run.add_argument("--run-directory", help="Run directory; defaults to runs/local/<run_id>.")
+    run.set_defaults(handler=_run)
+    args = parser.parse_args(argv)
+    try:
+        return args.handler(args)
+    except (FileNotFoundError, KeyError, ValueError) as exc:
+        parser.error(str(exc))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
 

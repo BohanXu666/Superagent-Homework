@@ -1,4 +1,27 @@
 pricing_date: "2026-10-21"
 currency: RMB
-models: {}
-# Add official standard input/output prices for eligible Qwen or DeepSeek models.
+models:
+  DeepSeek-V4-Pro:
+    pricing_date: "2026-10-21"
+    provider: "HKUST-GZ AIGC"
+    price_source_url: "https://docs.hpc.hkust-gz.edu.cn/docs/aigc/api-model-list/"
+    # The official school list shows the same rates in the Sep 2 notice and current list.
+    input_price_per_million: 2.25
+    output_price_per_million: 6.75
+  qwen3.7-flash-2026-07-15:
+    pricing_date: "2026-11-17"
+    provider: "Alibaba Cloud Model Studio"
+    region: "China (Beijing)"
+    price_basis: "Standard real-time inference; no batch, cache, promotion, or free-quota discounts."
+    price_source_url: "https://help.aliyun.com/en/model-studio/model-pricing"
+    # The official page was checked on 2026-11-17; this pinned model was released on 2026-07-15.
+    tiers:
+      - max_input_tokens: 32768
+        input_price_per_million: 0.2
+        output_price_per_million: 0.8
+      - max_input_tokens: 262144
+        input_price_per_million: 0.6
+        output_price_per_million: 2.4
+      - max_input_tokens: 1048576
+        input_price_per_million: 1.2
+        output_price_per_million: 4.8

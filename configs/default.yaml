@@ -1,2 +1,5 @@
 budget_rmb: 20.0
 candidate_timeout_seconds: 300
+model: DeepSeek-V4-Pro
+max_input_tokens: 32768
+max_output_tokens: 8192

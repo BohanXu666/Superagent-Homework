@@ -175,11 +175,12 @@ def fit_predict(
 | `purpose`                                             | 例如生成、修复或改进               |
 | `provider`、`model`                                   | 提供方和准确型号                   |
 | `timestamp`、`status`                                 | 调用时间和结果状态                 |
-| `input_tokens`、`output_tokens`                       | API 或平台报告的实际用量           |
-| `input_price_per_million`、`output_price_per_million` | 课程要求日期的官方标准单价         |
+| `input_tokens`、`output_tokens`                       | API 或平台报告的实际用量；不可得时为 `null` |
+| `input_price_per_million`、`output_price_per_million` | 课程要求日期的官方标准单价；不可确定时为 `null` |
 | `pricing_date`                                        | 课程指定价格日期                   |
-| `cost_rmb`                                            | 本次调用按标准价格计算的人民币费用 |
+| `cost_rmb`                                            | 本次调用按标准价格计算的人民币费用；不可得时为 `null` |
 | `request_path`、`response_path`                       | 脱敏后的请求与回复记录位置         |
+| `usage_status`                                        | `reported`、`unavailable` 或 `mock` |
 
 费用按下式计算：
 
@@ -192,7 +193,9 @@ $$
 }{1{,}000{,}000}
 $$
 
-使用课程指定日期的官方标准价格和实际 token 数，不计缓存折扣、平台优惠或免费额度。不能取得实际 token 用量的模型接口不用于正式评估运行；不能用估算值冒充实际用量。
+正式调用使用课程指定日期的官方标准价格和实际 token 数，不计缓存折扣、平台优惠或免费额度。`usage_status: reported` 时记录实际 token 数、单价和费用；用量无法取得时，token 数、单价（若无法确定档位）和费用记为 `null`，状态记为 `unavailable`，控制器停止后续模型调用，不能用估算值冒充实际用量。Mock 调用记为 `mock`，token 数和费用均为 `null`，不计入预算。
+
+`configs/model_prices.yaml` 按模型分别记录提供方、价格日期和来源。学校 AIGC 客户端使用 `DeepSeek-V4-Pro` 的学校价格；该价格在学校 2026-09-02 公告与当前模型列表中相同，但学校页面没有提供 2026-10-21 的历史快照，正式报告应和课程指定日期的价格凭证复核。阿里云百炼 `qwen3.7-flash-2026-07-15` 的条目记录的是 2026-11-17 核对的当前分档价，不能作为 2026-10-21 历史价。调用前控制器会校验客户端提供方与价格条目提供方一致，不能把两种网关的价格混用于同一调用。
 
 ## 11. 控制器决策与停止条件
 
@@ -261,4 +264,7 @@ runs/<run_id>/
 - CandidateRunner 只向候选代码传递 task_description、problem_type、modality、class_labels 和 metric；完整任务清单中的 split 路径、测试标签及 task_id 不会进入候选进程。
 - 验证评分器只计算 validation 指标，支持 accuracy、balanced_accuracy、F1、precision、recall、ROC-AUC 和 log loss；不支持的指标会明确报错。预测 CSV 的列名和允许类别必须通过 OutputSpec 显式提供，检查器校验列名、行数、空值和类别值。
 - ModelCallRecord 按实际 token 数和配置中的官方标准单价计算费用；正式模型调用前，model_prices.yaml 必须填入课程指定日期的官方价格。
+- 单轮阶段只发起一次模型提案请求；提案无效、调用失败或候选失败时记录原因并结束，不自动修复或重试。CLI 默认使用不计费的 Mock 客户端；`--client aigc` 使用学校 AIGC V2 Chat Completions 接口，读取 `AIGC_API_KEY`，不记录请求头或密钥。
+- 学校 AIGC 客户端设置请求超时和最大输出 token；成功响应必须报告 `usage.prompt_tokens` 与 `usage.completion_tokens`（或对应 input/output 字段），否则记录未知用量并停止候选执行。
+- 构造 LLMContext 时仅包含任务说明、训练/验证摘要、候选接口、工具说明、历史摘要和预算；任务标识及测试集路径、特征、标签不进入上下文。历史非空时只附带控制器选定的一个父候选代码。
 - 临时 smoke 运行写入 runs/tmp/，该目录由 .gitignore 忽略；正式运行记录另按本文件第 12 节保存。

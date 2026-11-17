@@ -1,2 +1,49 @@
-"""Builds prompts for experiment planning and code generation."""
+"""Build the single-round planning request and validate its JSON proposal."""
+import json
+from dataclasses import asdict
+from typing import Any
+
+from superagent.contracts import ExperimentProposal, LLMContext
+
+
+SYSTEM_PROMPT = """You are the experiment proposer for a general classification SuperAgent.
+Use the task description and supplied train/validation summary to propose one experiment.
+Do not use task IDs or dataset names to choose a hand-written task-specific solution.
+Do not request, infer, or use data outside the supplied development inputs. No test split is provided.
+Return exactly one JSON object with exactly these fields: action, parent_candidate_id,
+hypothesis, change_summary, code. Do not use Markdown fences or add commentary.
+The code must define fit_predict(train_features, train_labels, predict_features, task_spec)
+and return superagent.contracts.PredictionOutput with labels and, when required by the metric,
+probabilities. Match probability columns to task.class_labels order.
+If a selected parent is supplied, use action debug for an execution failure or improve for a
+successful parent, and set parent_candidate_id to that parent's ID. Without a parent, use draft
+and set parent_candidate_id to null. Do not report metrics, token counts, or costs."""
+
+
+def build_request(context: LLMContext) -> dict[str, str]:
+    payload = json.dumps(asdict(context), ensure_ascii=False, indent=2, default=str)
+    return {"system": SYSTEM_PROMPT, "user": payload}
+
+
+def parse_proposal(content: str) -> ExperimentProposal:
+    try:
+        raw: Any = json.loads(content)
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"Model response is not valid JSON: {exc.msg}.") from exc
+    fields = {"action", "parent_candidate_id", "hypothesis", "change_summary", "code"}
+    if not isinstance(raw, dict) or set(raw) != fields:
+        raise ValueError("Proposal must be a JSON object with exactly the five contract fields.")
+    if raw["action"] not in {"draft", "debug", "improve"}:
+        raise ValueError("Proposal action must be draft, debug, or improve.")
+    parent = raw["parent_candidate_id"]
+    if parent is not None and (not isinstance(parent, str) or not parent.strip()):
+        raise ValueError("parent_candidate_id must be a non-empty string or null.")
+    for key in ("hypothesis", "change_summary", "code"):
+        if not isinstance(raw[key], str) or not raw[key].strip():
+            raise ValueError(f"Proposal field {key!r} must be a non-empty string.")
+    try:
+        compile(raw["code"], "solution.py", "exec")
+    except SyntaxError as exc:
+        raise ValueError(f"Candidate code has a syntax error: {exc.msg}.") from exc
+    return ExperimentProposal(**raw)
 

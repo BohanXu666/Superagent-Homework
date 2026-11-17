@@ -114,7 +114,32 @@ ppai_project/
 pip install -r requirements.txt
 ```
 
-当前阶段已实现数据加载与摘要、候选子进程执行、验证准确率计算、预测 CSV 检查、预算费用计算和 JSONL 执行日志。LLM 接入、自动实验循环和统一启动入口属于后续步骤。候选代码按 docs/interfaces.md 提供 fit_predict(train_features, train_labels, predict_features, task_spec)，返回包含 labels 的 PredictionOutput。预测文件的列名与允许类别由 OutputSpec 指定。API 密钥通过本地环境配置提供，不提交到代码库。
+当前阶段支持单轮 Mock 和学校 AIGC API 两种客户端。两种模式都只请求一次提案，再执行候选代码、检查预测并计算验证指标；失败后记录并停止，不自动修复或继续探索。Mock 是默认选项，不产生 API 费用。
+
+从项目根目录运行一个 Mock 单轮实验：
+
+```bash
+python src/superagent/cli.py run --task-dir data/tasks/released/in_vehicle_coupon_recommendation
+```
+
+将任务目录替换为 `data/tasks/released/headlines_ctr` 可运行另一个发布任务。结果写入 `runs/local/<run_id>/`；CLI 只加载训练集和验证集，测试数据不进入本轮。
+
+学校 API 单轮验证使用 `DeepSeek-V4-Pro`，需要完整 API Key 值（Key ID 不够），并会产生实际费用。学校 API 默认配置使用 V2 地址和 `AIGC_API_KEY` 环境变量。请在 PowerShell 中运行以下脚本；Key 在隐藏输入中读取，只对该次进程有效，脚本结束后清除：
+
+```powershell
+$secureKey = Read-Host "输入完整 AIGC API Key" -AsSecureString
+$keyPointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secureKey)
+try {
+    $env:AIGC_API_KEY = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($keyPointer)
+    python src/superagent/cli.py run --client aigc --task-dir data/tasks/released/in_vehicle_coupon_recommendation --model DeepSeek-V4-Pro
+} finally {
+    Remove-Item Env:AIGC_API_KEY -ErrorAction SilentlyContinue
+    [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($keyPointer)
+    Remove-Variable secureKey, keyPointer -ErrorAction SilentlyContinue
+}
+```
+
+运行前请确认该 Key 的费用限额和课程允许使用的计价口径。学校价格配置记在 `configs/model_prices.yaml`；学校模型列表没有提供 2026-10-21 的历史价格快照，正式报告应和课程要求的价格凭证核对。
 
 ## 预算与执行记录
 

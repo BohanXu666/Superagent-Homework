@@ -1,7 +1,7 @@
 """Shared data contracts."""
 from dataclasses import asdict, dataclass
 from decimal import Decimal
-from typing import Any
+from typing import Any, Literal
 
 import pandas as pd
 
@@ -17,6 +17,17 @@ class DatasetSplit:
 class DevelopmentData:
     train: DatasetSplit
     validation: DatasetSplit
+
+
+@dataclass(frozen=True)
+class TaskBundle:
+    task_id: str
+    task_description: str
+    problem_type: str
+    modality: str
+    class_labels: tuple[Any, ...]
+    metric: dict[str, Any]
+    splits: dict[str, Any]
 
 
 @dataclass(frozen=True)
@@ -57,6 +68,42 @@ class CandidateExecutionResult:
 
 
 @dataclass(frozen=True)
+class LLMContext:
+    task: dict[str, Any]
+    data_summary: dict[str, Any]
+    workspace_contract: dict[str, Any]
+    available_tools: list[dict[str, str]]
+    history_summary: list[dict[str, Any]]
+    best_candidate: dict[str, Any] | None
+    budget: dict[str, Any]
+
+
+@dataclass(frozen=True)
+class ExperimentProposal:
+    action: Literal["draft", "debug", "improve"]
+    parent_candidate_id: str | None
+    hypothesis: str
+    change_summary: str
+    code: str
+
+
+@dataclass(frozen=True)
+class ModelUsage:
+    input_tokens: int
+    output_tokens: int
+
+
+@dataclass(frozen=True)
+class LLMResponse:
+    content: str
+    provider: str
+    model: str
+    status: str = "success"
+    usage: ModelUsage | None = None
+    error: str | None = None
+
+
+@dataclass(frozen=True)
 class ModelCallRecord:
     call_id: str
     run_id: str
@@ -66,28 +113,40 @@ class ModelCallRecord:
     model: str
     timestamp: str
     status: str
-    input_tokens: int
-    output_tokens: int
-    input_price_per_million: Decimal
-    output_price_per_million: Decimal
-    pricing_date: str
+    input_tokens: int | None
+    output_tokens: int | None
+    input_price_per_million: Decimal | None
+    output_price_per_million: Decimal | None
+    pricing_date: str | None
     request_path: str | None = None
     response_path: str | None = None
+    usage_status: str = "reported"
 
     def __post_init__(self) -> None:
-        if min(self.input_tokens, self.output_tokens) < 0:
+        if self.usage_status not in {"reported", "unavailable", "mock"}:
+            raise ValueError("usage_status must be reported, unavailable, or mock.")
+        tokens = [value for value in (self.input_tokens, self.output_tokens) if value is not None]
+        if any(value < 0 for value in tokens):
             raise ValueError("Token counts must be non-negative.")
-        if min(self.input_price_per_million, self.output_price_per_million) < 0:
+        prices = [value for value in (self.input_price_per_million, self.output_price_per_million) if value is not None]
+        if any(value < 0 for value in prices):
             raise ValueError("Prices must be non-negative.")
+        if self.usage_status == "reported" and (
+            self.input_tokens is None or self.output_tokens is None
+            or self.input_price_per_million is None or self.output_price_per_million is None
+        ):
+            raise ValueError("Reported usage requires token counts and prices.")
 
     @property
-    def cost_rmb(self) -> float:
+    def cost_rmb(self) -> float | None:
+        if self.usage_status != "reported":
+            return None
         cost = (self.input_tokens * self.input_price_per_million + self.output_tokens * self.output_price_per_million) / Decimal(1_000_000)
         return round(float(cost), 8)
 
     def to_dict(self) -> dict[str, Any]:
         result = asdict(self)
-        result["input_price_per_million"] = str(self.input_price_per_million)
-        result["output_price_per_million"] = str(self.output_price_per_million)
+        result["input_price_per_million"] = str(self.input_price_per_million) if self.input_price_per_million is not None else None
+        result["output_price_per_million"] = str(self.output_price_per_million) if self.output_price_per_million is not None else None
         result["cost_rmb"] = self.cost_rmb
         return result
