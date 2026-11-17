@@ -62,6 +62,9 @@ ppai_project/
 │   └── superagent/
 │       ├── cli.py
 │       ├── contracts.py
+│       ├── data/
+│       │   ├── loader.py
+│       │   └── inspector.py
 │       ├── controller/
 │       │   ├── orchestrator.py
 │       │   ├── search_policy.py
@@ -111,7 +114,7 @@ ppai_project/
 pip install -r requirements.txt
 ```
 
-模型配置方式、任务输入格式和统一启动命令将在实现后补充。API 密钥通过本地环境配置提供，不提交到代码库。
+当前阶段已实现数据加载与摘要、候选子进程执行、验证准确率计算、预测 CSV 检查、预算费用计算和 JSONL 执行日志。LLM 接入、自动实验循环和统一启动入口属于后续步骤。候选代码按 docs/interfaces.md 提供 fit_predict(train_features, train_labels, predict_features, task_spec)，返回包含 labels 的 PredictionOutput。预测文件的列名与允许类别由 OutputSpec 指定。API 密钥通过本地环境配置提供，不提交到代码库。
 
 ## 预算与执行记录
 

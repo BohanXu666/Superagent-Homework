@@ -1,2 +1,2 @@
-# TODO: Define SuperAgent runtime defaults.
-
+budget_rmb: 20.0
+candidate_timeout_seconds: 300

@@ -1,2 +1,4 @@
-# TODO: Record the official standard token prices required for course accounting.
-
+pricing_date: "2026-10-21"
+currency: RMB
+models: {}
+# Add official standard input/output prices for eligible Qwen or DeepSeek models.

@@ -1,6 +1,6 @@
 # 模块接口与执行约束
 
-> 状态：设计草案。团队确认后，按本文件实现模块间接口。
+> 状态：团队已确认，作为模块实现与集成的接口基准。
 
 本文定义 SuperAgent 的任务输入、模型提案、实验结果、模型调用记录及运行规则。目标是让不同成员可以并行实现模块，再按统一数据格式集成。
 
@@ -253,3 +253,12 @@ runs/<run_id>/
 | `final/solution.py`                     | 最终选定并可运行的分类方案，包含预测所需的预处理和模型代码。 |
 | `final/predictions.csv`                 | 最终测试集预测结果，按测试样本原始顺序保存，并遵守该任务公布的输出格式。 |
 | `final/final_evaluation.json`           | 最终测试集评估结果。只在方案锁定后生成，不返回给 Agent，也不用于候选选择。 |
+
+## 13 执行底座实现约定
+
+- 开发阶段加载器只返回训练集和验证集；候选代码获得训练特征、训练标签、验证特征和任务规格，不获得验证标签、测试特征或测试标签。
+- 候选代码通过四参数 fit_predict 接口返回 PredictionOutput。执行器在子进程中运行，记录状态、耗时、标准输出/错误和预测产物路径。
+- CandidateRunner 只向候选代码传递 task_description、problem_type、modality、class_labels 和 metric；完整任务清单中的 split 路径、测试标签及 task_id 不会进入候选进程。
+- 验证评分器只计算 validation 指标，支持 accuracy、balanced_accuracy、F1、precision、recall、ROC-AUC 和 log loss；不支持的指标会明确报错。预测 CSV 的列名和允许类别必须通过 OutputSpec 显式提供，检查器校验列名、行数、空值和类别值。
+- ModelCallRecord 按实际 token 数和配置中的官方标准单价计算费用；正式模型调用前，model_prices.yaml 必须填入课程指定日期的官方价格。
+- 临时 smoke 运行写入 runs/tmp/，该目录由 .gitignore 忽略；正式运行记录另按本文件第 12 节保存。
