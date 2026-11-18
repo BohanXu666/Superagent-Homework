@@ -38,10 +38,32 @@ def build_request(context: LLMContext) -> dict[str, str]:
 
 
 def parse_proposal(content: str) -> ExperimentProposal:
-    try:
-        raw: Any = json.loads(content)
-    except json.JSONDecodeError as exc:
-        raise ValueError(f"Model response is not valid JSON: {exc.msg}.") from exc
+    decoder = json.JSONDecoder()
+    proposals: list[ExperimentProposal] = []
+    errors: list[ValueError] = []
+    start = 0
+    while start < len(content):
+        if content[start] != "{":
+            start += 1
+            continue
+        try:
+            raw, end = decoder.raw_decode(content, start)
+        except json.JSONDecodeError:
+            start += 1
+            continue
+        try:
+            proposals.append(_validate_proposal(raw))
+        except ValueError as exc:
+            errors.append(exc)
+        start = end
+    if proposals:
+        return proposals[-1]
+    if errors:
+        raise errors[-1]
+    raise ValueError("Model response did not contain a valid JSON proposal.")
+
+
+def _validate_proposal(raw: Any) -> ExperimentProposal:
     fields = {"action", "parent_candidate_id", "hypothesis", "change_summary", "code"}
     if not isinstance(raw, dict) or set(raw) != fields:
         raise ValueError("Proposal must be a JSON object with exactly the five contract fields.")

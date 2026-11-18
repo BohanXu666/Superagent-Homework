@@ -34,3 +34,9 @@
 **决策：** 将搜索和模型请求的默认重试/token 参数对齐 AIDE：瞬时 API 错误最多 5 次尝试、debug 深度 5、初始草拟 5 个、搜索最多 20 步；生成请求不指定输出 token 上限，采用服务端默认值。
 
 **对应执行：** 更新 `configs/default.yaml` 和 `configs/aigc_api.yaml`；AIGC 客户端增加对暂时性连接错误及 HTTP 429/5xx 的最多五次尝试，并在未配置输出上限时省略 `max_tokens` 参数。预算预检仍用独立的 8192 token 输出预留值估算，不作为请求上限。具体文件：configs/default.yaml、configs/aigc_api.yaml、src/superagent/cli.py、src/superagent/llm/client.py、src/superagent/controller/orchestrator.py、record.md。
+
+### 2026-11-18
+
+**决策：** 候选进程可只读查询 Linux cgroup v1/v2 CPU 配额，供 scikit-learn、Joblib/Loky 识别可用线程数；无效模型提案按失败步骤记账，在既定预算、步数和时间限制内继续搜索。含多个 JSON 对象的回复使用最后一个通过提案字段和代码语法校验的对象。
+
+**对应执行：** 文件守卫仅对白名单中的三个 cgroup CPU 配额文件开放只读访问；提案解析器扫描回复并选择最后一个有效结构化提案；控制器将无效提案记为 `proposal_rejected`，不再因此提前结束搜索；更新接口规则及对应回归测试。具体文件：src/superagent/execution/runner.py、src/superagent/llm/prompts.py、src/superagent/controller/orchestrator.py、docs/interfaces.md、tests/test_execution_base.py、tests/test_single_round.py、record.md。

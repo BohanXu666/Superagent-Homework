@@ -72,6 +72,46 @@ def test_candidate_cannot_read_an_absolute_project_file(tmp_path: Path) -> None:
     assert result.status == "success", result.error_summary
 
 
+def test_candidate_can_read_linux_cpu_quota_metadata(tmp_path: Path) -> None:
+    if not sys.platform.startswith("linux"):
+        import pytest
+        pytest.skip("Linux cgroup quota files are only present on Linux.")
+    import pytest
+    quota_paths = (
+        Path("/sys/fs/cgroup/cpu.max"),
+        Path("/sys/fs/cgroup/cpu/cpu.cfs_quota_us"),
+        Path("/sys/fs/cgroup/cpu/cpu.cfs_period_us"),
+    )
+    if not any(path.exists() for path in quota_paths):
+        pytest.skip("No supported cgroup CPU quota file is present on this host.")
+    data = DevelopmentData(
+        DatasetSplit("train", pd.DataFrame({"x": [1, 2]}), pd.Series([0, 1])),
+        DatasetSplit("validation", pd.DataFrame({"x": [3]}), pd.Series([0])),
+    )
+    solution = tmp_path / "solution.py"
+    solution.write_text(
+        "import os\nfrom superagent.contracts import PredictionOutput\n"
+        "def fit_predict(X_train, y_train, X_validation, task_spec):\n"
+        "    paths = ['/sys/fs/cgroup/cpu.max', "
+        "'/sys/fs/cgroup/cpu/cpu.cfs_quota_us', "
+        "'/sys/fs/cgroup/cpu/cpu.cfs_period_us']\n"
+        "    found = False\n"
+        "    for path in paths:\n"
+        "        if os.path.exists(path):\n"
+        "            with open(path, encoding='utf-8') as stream:\n"
+        "                stream.read()\n"
+        "            found = True\n"
+        "    assert found\n"
+        "    return PredictionOutput([0] * len(X_validation))\n",
+        encoding="utf-8",
+    )
+    result = CandidateRunner(60).run(
+        "cgroup", solution, tmp_path / "run", data,
+        {"class_labels": [0, 1], "metric": {"name": "accuracy", "prediction_input": "labels"}},
+    )
+    assert result.status == "success", result.error_summary
+
+
 def test_released_tasks_train_validation_smoke() -> None:
     absolute_root = ROOT / "runs" / "tmp" / f"step2-smoke-{uuid.uuid4().hex}"
     absolute_root.mkdir(parents=True)

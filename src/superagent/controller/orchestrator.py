@@ -320,7 +320,7 @@ def run_single_round(
         result = {**base_result, "status": "invalid_proposal", "error_summary": str(exc)}
         logger.record_candidate_result(result)
         logger.record_decision({"run_id": run_id, "candidate_id": candidate_id,
-                                "action": "stop", "reason": "invalid_proposal"})
+                                "action": "proposal_rejected", "reason": "invalid_proposal"})
         return result
 
     candidate_dir = run_root / "candidates" / candidate_id
@@ -427,7 +427,7 @@ def run_search_loop(
             decision, budget, len(records) + 1, max_steps,
         )
         if result["status"] in {
-            "budget_exhausted", "model_call_error", "usage_unavailable", "invalid_proposal",
+            "budget_exhausted", "model_call_error", "usage_unavailable",
         }:
             stop_reason = result["status"]
             break

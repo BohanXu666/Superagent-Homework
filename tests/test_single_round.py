@@ -18,6 +18,7 @@ from superagent.controller.orchestrator import run_search_loop, run_single_round
 from superagent.data.loader import load_development_data, load_final_data
 from superagent.finalization.predictor import finalize_candidate
 from superagent.llm.client import AIGCClient, MockLLMClient
+from superagent.llm.prompts import parse_proposal
 from superagent.cli import _infer_modality, _read_description, _task_splits, _validate_resume
 from superagent.data.inspector import summarize_development_data
 
@@ -120,6 +121,51 @@ def test_invalid_proposal_stops_without_candidate_execution() -> None:
     assert client.calls == 1
     assert result["status"] == "invalid_proposal"
     assert not (run_dir / "candidates" / result["candidate_id"]).exists()
+
+
+def test_parse_proposal_uses_last_valid_json_object() -> None:
+    first = {"action": "draft", "parent_candidate_id": None, "hypothesis": "incomplete",
+             "change_summary": "first attempt", "code": "def fit_predict(*args):\n    return None"}
+    second = {"action": "draft", "parent_candidate_id": None, "hypothesis": "corrected",
+              "change_summary": "second attempt", "code": "def fit_predict(*args):\n    return None"}
+    proposal = parse_proposal(
+        json.dumps(first) + "\nI need to correct that.\n" + json.dumps(second)
+    )
+    assert proposal.hypothesis == "corrected"
+
+
+def test_search_continues_after_invalid_proposal() -> None:
+    task_dir = ROOT / "data" / "tasks" / "released" / "in_vehicle_coupon_recommendation"
+    data = load_development_data(task_dir)
+    task = _task(task_dir, data)
+    code = (
+        "import numpy as np\nfrom superagent.contracts import PredictionOutput\n"
+        "def fit_predict(train_features, train_labels, predict_features, task_spec):\n"
+        "    return PredictionOutput(np.repeat(train_labels[0], len(predict_features)))\n"
+    )
+    valid_content = json.dumps({
+        "action": "draft", "parent_candidate_id": None, "hypothesis": "baseline",
+        "change_summary": "majority class", "code": code,
+    })
+
+    class SequenceClient:
+        billable = False
+
+        def __init__(self):
+            self.contents = ["not JSON", valid_content]
+
+        def complete(self, request, model):
+            content = self.contents.pop(0)
+            return LLMResponse(content, "mock", model, status="success")
+
+    config = yaml.safe_load((ROOT / "configs" / "default.yaml").read_text(encoding="utf-8"))
+    config.update({"max_steps": 2, "initial_drafts": 1, "max_runtime_seconds": 900,
+                   "finalization_reserve_seconds": 60})
+    run_dir = ROOT / "runs" / "tmp" / f"step4-invalid-continue-{uuid.uuid4().hex}"
+    result = run_search_loop(task, data, SequenceClient(), run_dir, config,
+                             ROOT / "configs" / "model_prices.yaml", project_root=ROOT)
+    assert result["steps_completed"] == 2
+    assert result["selected_candidate_id"] is not None
 
 
 def test_failed_candidate_can_be_selected_as_debug_parent() -> None:

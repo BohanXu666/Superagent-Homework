@@ -15,7 +15,6 @@ from superagent.contracts import CandidateExecutionResult, DevelopmentData
 
 _IMAGE_SUFFIXES = {".bmp", ".gif", ".jpeg", ".jpg", ".png", ".tif", ".tiff", ".webp"}
 
-
 _WORKER = r"""
 import importlib.util, json, os, pickle, sys, traceback
 from pathlib import Path
@@ -23,6 +22,11 @@ xfile, solution, outfile = map(Path, sys.argv[1:4])
 
 _ALLOWED_ROOTS = tuple(Path(value).resolve() for value in (Path.cwd(), sys.prefix, sys.base_prefix))
 _WORKSPACE_ROOT = Path.cwd().resolve()
+_CPU_QUOTA_PATHS = {Path(value) for value in (
+    "/sys/fs/cgroup/cpu.max",
+    "/sys/fs/cgroup/cpu/cpu.cfs_quota_us",
+    "/sys/fs/cgroup/cpu/cpu.cfs_period_us",
+)}
 
 def _is_allowed_path(value):
     if not isinstance(value, (str, bytes, os.PathLike)):
@@ -32,7 +36,9 @@ def _is_allowed_path(value):
         if not path.is_absolute():
             path = Path.cwd() / path
         resolved = path.resolve(strict=False)
-        return any(resolved.is_relative_to(root) for root in _ALLOWED_ROOTS)
+        return resolved in _CPU_QUOTA_PATHS or any(
+            resolved.is_relative_to(root) for root in _ALLOWED_ROOTS
+        )
     except (OSError, TypeError, ValueError):
         return False
 
