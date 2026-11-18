@@ -1,0 +1,244 @@
+{
+  "split": "train",
+  "sample_count": 6493,
+  "feature_count": 21,
+  "feature_columns": [
+    "temperature",
+    "time",
+    "coupon",
+    "expiration",
+    "gender",
+    "age",
+    "maritalStatus",
+    "has_children",
+    "education",
+    "occupation",
+    "income",
+    "Bar",
+    "CoffeeHouse",
+    "CarryAway",
+    "RestaurantLessThan20",
+    "Restaurant20To50",
+    "toCoupon_GEQ5min",
+    "toCoupon_GEQ15min",
+    "toCoupon_GEQ25min",
+    "direction_same",
+    "direction_opp"
+  ],
+  "feature_types": {
+    "temperature": "object",
+    "time": "object",
+    "coupon": "object",
+    "expiration": "object",
+    "gender": "object",
+    "age": "object",
+    "maritalStatus": "object",
+    "has_children": "object",
+    "education": "object",
+    "occupation": "object",
+    "income": "object",
+    "Bar": "object",
+    "CoffeeHouse": "object",
+    "CarryAway": "object",
+    "RestaurantLessThan20": "object",
+    "Restaurant20To50": "object",
+    "toCoupon_GEQ5min": "object",
+    "toCoupon_GEQ15min": "object",
+    "toCoupon_GEQ25min": "object",
+    "direction_same": "object",
+    "direction_opp": "object"
+  },
+  "missing_values": {
+    "temperature": 0,
+    "time": 0,
+    "coupon": 0,
+    "expiration": 0,
+    "gender": 0,
+    "age": 0,
+    "maritalStatus": 0,
+    "has_children": 0,
+    "education": 0,
+    "occupation": 0,
+    "income": 0,
+    "Bar": 54,
+    "CoffeeHouse": 99,
+    "CarryAway": 78,
+    "RestaurantLessThan20": 73,
+    "Restaurant20To50": 99,
+    "toCoupon_GEQ5min": 0,
+    "toCoupon_GEQ15min": 0,
+    "toCoupon_GEQ25min": 0,
+    "direction_same": 0,
+    "direction_opp": 0
+  },
+  "label_distribution": {
+    "0": 2802,
+    "1": 3691
+  },
+  "category_cardinality": {
+    "temperature": 3,
+    "time": 5,
+    "coupon": 5,
+    "expiration": 2,
+    "gender": 2,
+    "age": 8,
+    "maritalStatus": 5,
+    "has_children": 2,
+    "education": 6,
+    "occupation": 25,
+    "income": 9,
+    "Bar": 5,
+    "CoffeeHouse": 5,
+    "CarryAway": 5,
+    "RestaurantLessThan20": 5,
+    "Restaurant20To50": 5,
+    "toCoupon_GEQ5min": 1,
+    "toCoupon_GEQ15min": 2,
+    "toCoupon_GEQ25min": 2,
+    "direction_same": 2,
+    "direction_opp": 2
+  },
+  "text_length": {
+    "time": {
+      "non_missing_count": 6493,
+      "mean_chars": 3.33,
+      "max_chars": 4
+    },
+    "coupon": {
+      "non_missing_count": 6493,
+      "mean_chars": 13.53,
+      "max_chars": 21
+    },
+    "expiration": {
+      "non_missing_count": 6493,
+      "mean_chars": 2.0,
+      "max_chars": 2
+    },
+    "gender": {
+      "non_missing_count": 6493,
+      "mean_chars": 5.03,
+      "max_chars": 6
+    },
+    "age": {
+      "non_missing_count": 6493,
+      "mean_chars": 2.8,
+      "max_chars": 7
+    },
+    "maritalStatus": {
+      "non_missing_count": 6493,
+      "mean_chars": 11.59,
+      "max_chars": 17
+    },
+    "education": {
+      "non_missing_count": 6493,
+      "mean_chars": 22.41,
+      "max_chars": 38
+    },
+    "occupation": {
+      "non_missing_count": 6493,
+      "mean_chars": 18.76,
+      "max_chars": 41
+    },
+    "income": {
+      "non_missing_count": 6493,
+      "mean_chars": 15.08,
+      "max_chars": 16
+    },
+    "Bar": {
+      "non_missing_count": 6439,
+      "mean_chars": 4.38,
+      "max_chars": 5
+    },
+    "CoffeeHouse": {
+      "non_missing_count": 6394,
+      "mean_chars": 4.02,
+      "max_chars": 5
+    },
+    "CarryAway": {
+      "non_missing_count": 6415,
+      "mean_chars": 3.32,
+      "max_chars": 5
+    },
+    "RestaurantLessThan20": {
+      "non_missing_count": 6420,
+      "mean_chars": 3.36,
+      "max_chars": 5
+    },
+    "Restaurant20To50": {
+      "non_missing_count": 6394,
+      "mean_chars": 4.32,
+      "max_chars": 5
+    }
+  },
+  "sample_rows": [
+    {
+      "temperature": 30,
+      "time": "7AM",
+      "coupon": "Bar",
+      "expiration": "1d",
+      "gender": "Female",
+      "age": "26",
+      "maritalStatus": "Unmarried partner",
+      "has_children": 0,
+      "education": "Bachelors degree",
+      "occupation": "Community & Social Services",
+      "income": "$37500 - $49999",
+      "Bar": "less1",
+      "CoffeeHouse": "never",
+      "CarryAway": "1~3",
+      "RestaurantLessThan20": "less1",
+      "Restaurant20To50": "never",
+      "toCoupon_GEQ5min": 1,
+      "toCoupon_GEQ15min": 1,
+      "toCoupon_GEQ25min": 0,
+      "direction_same": 1,
+      "direction_opp": 0
+    },
+    {
+      "temperature": 55,
+      "time": "7AM",
+      "coupon": "Restaurant(<20)",
+      "expiration": "1d",
+      "gender": "Female",
+      "age": "46",
+      "maritalStatus": "Single",
+      "has_children": 1,
+      "education": "Some college - no degree",
+      "occupation": "Sales & Related",
+      "income": "$37500 - $49999",
+      "Bar": "never",
+      "CoffeeHouse": "less1",
+      "CarryAway": "1~3",
+      "RestaurantLessThan20": "1~3",
+      "Restaurant20To50": "1~3",
+      "toCoupon_GEQ5min": 1,
+      "toCoupon_GEQ15min": 0,
+      "toCoupon_GEQ25min": 0,
+      "direction_same": 0,
+      "direction_opp": 1
+    },
+    {
+      "temperature": 80,
+      "time": "7AM",
+      "coupon": "Coffee House",
+      "expiration": "2h",
+      "gender": "Male",
+      "age": "below21",
+      "maritalStatus": "Unmarried partner",
+      "has_children": 0,
+      "education": "Some college - no degree",
+      "occupation": "Student",
+      "income": "$12500 - $24999",
+      "Bar": "less1",
+      "CoffeeHouse": "gt8",
+      "CarryAway": "4~8",
+      "RestaurantLessThan20": "1~3",
+      "Restaurant20To50": "less1",
+      "toCoupon_GEQ5min": 1,
+      "toCoupon_GEQ15min": 0,
+      "toCoupon_GEQ25min": 0,
+      "direction_same": 1,
+      "direction_opp": 0
+    }
+  ]
+}

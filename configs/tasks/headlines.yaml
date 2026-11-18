@@ -1,0 +1,8 @@
+description: Given two news headlines A and B from an A/B test, predict which had higher observed click-through rate. Label 1 means A had the higher rate; 0 means B did. Inputs are headline_A and headline_B. Generalize from the provided labeled training pairs.
+modality: text
+metric: {name: accuracy, direction: maximize}
+target: label_pairwise
+splits:
+  train: {table: ../../data/tasks/released/headlines_ctr/train.csv}
+  validation: {table: ../../data/tasks/released/headlines_ctr/val.csv}
+  test: {table: ../../data/tasks/released/headlines_ctr/test.csv}

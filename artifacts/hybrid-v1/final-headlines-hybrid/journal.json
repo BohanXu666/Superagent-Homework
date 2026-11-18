@@ -1,0 +1,666 @@
+[
+  {
+    "id": "baseline",
+    "parent": null,
+    "action": "fallback",
+    "hypothesis": "A generic linear pipeline provides a valid recoverable reference.",
+    "change_summary": "Establish generic fallback",
+    "family": "linear",
+    "code": "from superagent.models import make_baseline\ndef fit(X_train, y_train, task_spec, seed):\n    model = make_baseline('linear', seed=seed, **{})\n    return model.fit(X_train, y_train)\n",
+    "score": 0.6146899458157736,
+    "status": "success",
+    "runtime_seconds": 3.797,
+    "debug_depth": 0,
+    "diagnostics": {
+      "error_count": 640,
+      "sample_count": 1661,
+      "confusion_matrix": [
+        [
+          489,
+          337
+        ],
+        [
+          303,
+          532
+        ]
+      ],
+      "per_class": {
+        "0": {
+          "precision": 0.6174242424242424,
+          "recall": 0.5920096852300242,
+          "f1-score": 0.6044499381953028,
+          "support": 826.0
+        },
+        "1": {
+          "precision": 0.6121979286536249,
+          "recall": 0.637125748502994,
+          "f1-score": 0.6244131455399061,
+          "support": 835.0
+        },
+        "accuracy": 0.6146899458157736,
+        "macro avg": {
+          "precision": 0.6148110855389337,
+          "recall": 0.6145677168665091,
+          "f1-score": 0.6144315418676045,
+          "support": 1661.0
+        },
+        "weighted avg": {
+          "precision": 0.6147969263505123,
+          "recall": 0.6146899458157736,
+          "f1-score": 0.6144856264148956,
+          "support": 1661.0
+        }
+      },
+      "slices": {
+        "no_missing": {
+          "n": 1661,
+          "error_rate": 0.38531005418422637
+        },
+        "short_text": {
+          "n": 845,
+          "error_rate": 0.39763313609467454
+        },
+        "long_text": {
+          "n": 816,
+          "error_rate": 0.37254901960784315
+        }
+      },
+      "examples": [
+        {
+          "row": 2,
+          "truth": 0,
+          "prediction": 1,
+          "features": {
+            "headline_A": "This Video Makes Me Remember Exactly Why I Went To School",
+            "headline_B": "Most People Look At Him And Think He's A Football Player – Except For The Kids Who Know Better"
+          }
+        },
+        {
+          "row": 10,
+          "truth": 1,
+          "prediction": 0,
+          "features": {
+            "headline_A": "Folks in this city survive on contaminated water. He calls the city home and is trying to help.",
+            "headline_B": "Folks in this city survive on $3 per day. He calls the city home and is trying to help."
+          }
+        },
+        {
+          "row": 12,
+          "truth": 1,
+          "prediction": 0,
+          "features": {
+            "headline_A": "Family Shares Embarrassing Perm Photos To Help Autistic Son",
+            "headline_B": "Professor Mom Builds Time Machine To Help Autistic Son"
+          }
+        },
+        {
+          "row": 15,
+          "truth": 0,
+          "prediction": 1,
+          "features": {
+            "headline_A": "Why Was This Second-Year Med Student Deprived Of 1,138 Rights Most Americans Have?",
+            "headline_B": "Do You Know What’s Being Largely Overlooked In The Marriage Equality Debate?"
+          }
+        },
+        {
+          "row": 19,
+          "truth": 1,
+          "prediction": 0,
+          "features": {
+            "headline_A": "4 Women Get The \"Cover Model\" Makeover Of Their Dreams… And Then Hate The Results",
+            "headline_B": "4 Ladies Get The \"Cover Model\" Makeover Of Their Dreams… And Then Hate The Results"
+          }
+        },
+        {
+          "row": 24,
+          "truth": 1,
+          "prediction": 0,
+          "features": {
+            "headline_A": "If Another Country Did This To Us, We'd Freak, But Since It's Our Own Food Industry It's Okay. NOT.",
+            "headline_B": "What's The Difference Between Food And Tobacco Industries? You Might Wanna Watch Before You Answer."
+          }
+        }
+      ]
+    }
+  },
+  {
+    "id": "cand_000",
+    "parent": null,
+    "action": "draft",
+    "hypothesis": "A pairwise linear model on the difference of TF-IDF representations of headline A and B will better capture comparative click-through signals than a single concatenated linear model.",
+    "change_summary": "Switch from the baseline linear model to the pair_linear family using shared TF-IDF(A)-TF-IDF(B) with a logistic classifier.",
+    "family": "pair_linear",
+    "parameters": {
+      "C": 1.0,
+      "max_features": 20000,
+      "min_df": 2,
+      "ngram_range": [
+        1,
+        2
+      ]
+    },
+    "code": "from superagent.models import make_baseline\ndef fit(X_train, y_train, task_spec, seed):\n    model = make_baseline('pair_linear', seed=seed, **{'C': 1.0, 'max_features': 20000, 'min_df': 2, 'ngram_range': (1, 2)})\n    return model.fit(X_train, y_train)\n",
+    "proposal_mode": "portfolio",
+    "score": 0.6574352799518363,
+    "status": "success",
+    "runtime_seconds": 3.547,
+    "debug_depth": 0,
+    "diagnostics": {
+      "error_count": 569,
+      "sample_count": 1661,
+      "confusion_matrix": [
+        [
+          534,
+          292
+        ],
+        [
+          277,
+          558
+        ]
+      ],
+      "per_class": {
+        "0": {
+          "precision": 0.6584463625154131,
+          "recall": 0.6464891041162227,
+          "f1-score": 0.6524129505192425,
+          "support": 826.0
+        },
+        "1": {
+          "precision": 0.6564705882352941,
+          "recall": 0.6682634730538922,
+          "f1-score": 0.6623145400593472,
+          "support": 835.0
+        },
+        "accuracy": 0.6574352799518363,
+        "macro avg": {
+          "precision": 0.6574584753753536,
+          "recall": 0.6573762885850575,
+          "f1-score": 0.6573637452892949,
+          "support": 1661.0
+        },
+        "weighted avg": {
+          "precision": 0.6574531225853111,
+          "recall": 0.6574352799518363,
+          "f1-score": 0.6573905707877479,
+          "support": 1661.0
+        }
+      },
+      "slices": {
+        "no_missing": {
+          "n": 1661,
+          "error_rate": 0.34256472004816374
+        },
+        "short_text": {
+          "n": 845,
+          "error_rate": 0.3585798816568047
+        },
+        "long_text": {
+          "n": 816,
+          "error_rate": 0.32598039215686275
+        }
+      },
+      "examples": [
+        {
+          "row": 2,
+          "truth": 0,
+          "prediction": 1,
+          "features": {
+            "headline_A": "This Video Makes Me Remember Exactly Why I Went To School",
+            "headline_B": "Most People Look At Him And Think He's A Football Player – Except For The Kids Who Know Better"
+          }
+        },
+        {
+          "row": 8,
+          "truth": 0,
+          "prediction": 1,
+          "features": {
+            "headline_A": "They're Taking Beautiful, Thrilling, Emotional Moments From Us And We Have No Idea Who They Are",
+            "headline_B": "I'm Not A Conspiracy Theorist But Learning About Movie Ratings Has Me Reaching For The Tin Foil"
+          }
+        },
+        {
+          "row": 10,
+          "truth": 1,
+          "prediction": 0,
+          "features": {
+            "headline_A": "Folks in this city survive on contaminated water. He calls the city home and is trying to help.",
+            "headline_B": "Folks in this city survive on $3 per day. He calls the city home and is trying to help."
+          }
+        },
+        {
+          "row": 15,
+          "truth": 0,
+          "prediction": 1,
+          "features": {
+            "headline_A": "Why Was This Second-Year Med Student Deprived Of 1,138 Rights Most Americans Have?",
+            "headline_B": "Do You Know What’s Being Largely Overlooked In The Marriage Equality Debate?"
+          }
+        },
+        {
+          "row": 19,
+          "truth": 1,
+          "prediction": 0,
+          "features": {
+            "headline_A": "4 Women Get The \"Cover Model\" Makeover Of Their Dreams… And Then Hate The Results",
+            "headline_B": "4 Ladies Get The \"Cover Model\" Makeover Of Their Dreams… And Then Hate The Results"
+          }
+        },
+        {
+          "row": 24,
+          "truth": 1,
+          "prediction": 0,
+          "features": {
+            "headline_A": "If Another Country Did This To Us, We'd Freak, But Since It's Our Own Food Industry It's Okay. NOT.",
+            "headline_B": "What's The Difference Between Food And Tobacco Industries? You Might Wanna Watch Before You Answer."
+          }
+        }
+      ]
+    }
+  },
+  {
+    "id": "cand_001",
+    "parent": null,
+    "action": "draft",
+    "hypothesis": "Extending TF-IDF from unigrams/bigrams to include trigrams will capture phrase-level headline framing that distinguishes comparative click-through, improving the pairwise linear model.",
+    "change_summary": "Change the shared TF-IDF ngram_range from [1,2] to [1,3] while keeping the pair_linear setup otherwise fixed.",
+    "family": "pair_linear",
+    "parameters": {
+      "C": 1.0,
+      "max_features": 20000,
+      "min_df": 2,
+      "ngram_range": [
+        1,
+        3
+      ]
+    },
+    "code": "from superagent.models import make_baseline\ndef fit(X_train, y_train, task_spec, seed):\n    model = make_baseline('pair_linear', seed=seed, **{'C': 1.0, 'max_features': 20000, 'min_df': 2, 'ngram_range': (1, 3)})\n    return model.fit(X_train, y_train)\n",
+    "proposal_mode": "portfolio",
+    "score": 0.6550270921131849,
+    "status": "success",
+    "runtime_seconds": 4.281,
+    "debug_depth": 0,
+    "diagnostics": {
+      "error_count": 573,
+      "sample_count": 1661,
+      "confusion_matrix": [
+        [
+          528,
+          298
+        ],
+        [
+          275,
+          560
+        ]
+      ],
+      "per_class": {
+        "0": {
+          "precision": 0.6575342465753424,
+          "recall": 0.639225181598063,
+          "f1-score": 0.6482504604051565,
+          "support": 826.0
+        },
+        "1": {
+          "precision": 0.6526806526806527,
+          "recall": 0.6706586826347305,
+          "f1-score": 0.6615475487300649,
+          "support": 835.0
+        },
+        "accuracy": 0.6550270921131849,
+        "macro avg": {
+          "precision": 0.6551074496279976,
+          "recall": 0.6549419321163967,
+          "f1-score": 0.6548990045676107,
+          "support": 1661.0
+        },
+        "weighted avg": {
+          "precision": 0.6550943002164828,
+          "recall": 0.6550270921131849,
+          "f1-score": 0.6549350291898034,
+          "support": 1661.0
+        }
+      },
+      "slices": {
+        "no_missing": {
+          "n": 1661,
+          "error_rate": 0.34497290788681517
+        },
+        "short_text": {
+          "n": 845,
+          "error_rate": 0.36923076923076925
+        },
+        "long_text": {
+          "n": 816,
+          "error_rate": 0.31985294117647056
+        }
+      },
+      "examples": [
+        {
+          "row": 2,
+          "truth": 0,
+          "prediction": 1,
+          "features": {
+            "headline_A": "This Video Makes Me Remember Exactly Why I Went To School",
+            "headline_B": "Most People Look At Him And Think He's A Football Player – Except For The Kids Who Know Better"
+          }
+        },
+        {
+          "row": 8,
+          "truth": 0,
+          "prediction": 1,
+          "features": {
+            "headline_A": "They're Taking Beautiful, Thrilling, Emotional Moments From Us And We Have No Idea Who They Are",
+            "headline_B": "I'm Not A Conspiracy Theorist But Learning About Movie Ratings Has Me Reaching For The Tin Foil"
+          }
+        },
+        {
+          "row": 15,
+          "truth": 0,
+          "prediction": 1,
+          "features": {
+            "headline_A": "Why Was This Second-Year Med Student Deprived Of 1,138 Rights Most Americans Have?",
+            "headline_B": "Do You Know What’s Being Largely Overlooked In The Marriage Equality Debate?"
+          }
+        },
+        {
+          "row": 19,
+          "truth": 1,
+          "prediction": 0,
+          "features": {
+            "headline_A": "4 Women Get The \"Cover Model\" Makeover Of Their Dreams… And Then Hate The Results",
+            "headline_B": "4 Ladies Get The \"Cover Model\" Makeover Of Their Dreams… And Then Hate The Results"
+          }
+        },
+        {
+          "row": 21,
+          "truth": 1,
+          "prediction": 0,
+          "features": {
+            "headline_A": "A Girl Was Kicked Off A Soccer Field For Her Hijab. So Her Team Scored One Against Intolerance.",
+            "headline_B": "This Is How One Girl's Soccer Team Red Flagged The Misguided Intolerance Of Their Ref"
+          }
+        },
+        {
+          "row": 24,
+          "truth": 1,
+          "prediction": 0,
+          "features": {
+            "headline_A": "If Another Country Did This To Us, We'd Freak, But Since It's Our Own Food Industry It's Okay. NOT.",
+            "headline_B": "What's The Difference Between Food And Tobacco Industries? You Might Wanna Watch Before You Answer."
+          }
+        }
+      ]
+    }
+  },
+  {
+    "id": "cand_002",
+    "parent": "cand_000",
+    "action": "improve",
+    "hypothesis": "The current pairwise word TF-IDF linear model misses headline style and framing cues. Adding character n-gram differences plus length/punctuation/personalization feature differences should capture comparative surface cues such as brevity, questions, digits, and first/second-person framing, improving pairwise click-through prediction.",
+    "change_summary": "Extended the pairwise linear model from word TF-IDF differences only to a sparse union of word TF-IDF differences, character n-gram TF-IDF differences, and standardized handcrafted headline-style differences. Kept a logistic pairwise model with anti-symmetric difference features.",
+    "family": "pair_linear_word_char_style",
+    "code": "import math\nimport re\nimport numpy as np\nfrom scipy import sparse\nfrom sklearn.feature_extraction.text import TfidfVectorizer\nfrom sklearn.linear_model import LogisticRegression\n\n_KEYWORDS = [\n    'you', 'your', 'we', 'our', 'this', 'that', 'how', 'why', 'what',\n    'new', 'best', 'more', 'most', 'less', 'can', 'will', 'should',\n    'people', 'world', 'life', 'woman', 'women', 'man', 'men', 'kid',\n    'kids', 'parent', 'parents', 'love', 'hate', 'die', 'dead', 'kill',\n    'sex', 'money', 'health', 'food', 'time', 'day', 'year'\n]\n\ndef _headline_features(text):\n    s = str(text)\n    n = max(len(s), 1)\n    words = re.findall(r'[A-Za-z0-9]+', s)\n    nw = max(len(words), 1)\n    lower = s.lower()\n    lw = re.findall(r'[a-z]+', lower)\n\n    def lc(ch):\n        return math.log1p(float(s.count(ch)))\n\n    long_ratio = sum(1 for w in words if len(w) >= 8) / float(nw)\n    mean_wlen = sum(len(w) for w in words) / float(nw) if words else 0.0\n    upper_count = sum(1 for c in s if c.isupper())\n    digit_count = sum(1 for c in s if c.isdigit())\n    st = s.strip()\n    lst = st.lower()\n\n    feats = [\n        math.log1p(len(s)),\n        math.log1p(len(words)),\n        mean_wlen,\n        long_ratio,\n        math.log1p(float(digit_count)),\n        digit_count / float(n),\n        math.log1p(float(upper_count)),\n        upper_count / float(n),\n        lc('!'), lc('?'), lc(':'), lc(';'), lc('-'),\n        lc(','), lc('.'), lc('%'), lc('&'), lc('/'),\n        float(st.endswith('?')),\n        float(st[:1].isdigit()),\n        float(lst.startswith('the ')),\n        float(lst.startswith('how ')),\n        float(lst.startswith('why ')),\n        float(lst.startswith('what ')),\n        float(lst.startswith('this ')),\n        float(lst.startswith('you ')),\n        float(lst.startswith('we ')),\n        float(lst.startswith('our ')),\n    ]\n\n    for w in _KEYWORDS:\n        feats.append(float(lw.count(w)) / float(nw))\n\n    return np.asarray(feats, dtype=np.float64)\n\nclass PairwiseTextStyleLogistic:\n    def __init__(self, seed=0, C=0.5):\n        self.seed = seed\n        self.C = C\n\n    def _hand_matrix(self, A, B, fit_scale=False):\n        FA = np.vstack([_headline_features(s) for s in A])\n        FB = np.vstack([_headline_features(s) for s in B])\n        D = FA - FB\n        if fit_scale:\n            scale = D.std(axis=0)\n            scale = np.maximum(scale, 0.02)\n            self.hand_scale_ = scale\n        else:\n            scale = self.hand_scale_\n        D = D / scale\n        return sparse.csr_matrix(D)\n\n    def _build_matrix(self, X, fit=False):\n        A = X['headline_A'].astype(str).to_numpy()\n        B = X['headline_B'].astype(str).to_numpy()\n\n        if fit:\n            both = np.concatenate([A, B])\n            self.word_vec_ = TfidfVectorizer(\n                ngram_range=(1, 2), min_df=2, max_features=25000,\n                sublinear_tf=True, strip_accents='unicode', dtype=np.float32\n            )\n            self.word_vec_.fit(both)\n            self.char_vec_ = TfidfVectorizer(\n                analyzer='char_wb', ngram_range=(2, 5), min_df=4,\n                max_features=30000, sublinear_tf=True,\n                strip_accents='unicode', dtype=np.float32\n            )\n            self.char_vec_.fit(both)\n\n        Aw = self.word_vec_.transform(A)\n        Bw = self.word_vec_.transform(B)\n        Dw = Aw - Bw\n\n        Ac = self.char_vec_.transform(A)\n        Bc = self.char_vec_.transform(B)\n        Dc = Ac - Bc\n\n        Dh = self._hand_matrix(A, B, fit_scale=fit)\n        return sparse.hstack([Dw, Dc, Dh], format='csr')\n\n    def fit(self, X, y):\n        Xmat = self._build_matrix(X, fit=True)\n        self.model_ = LogisticRegression(\n            C=self.C, solver='liblinear', max_iter=3000,\n            tol=1e-3, random_state=self.seed, fit_intercept=True\n        )\n        self.model_.fit(Xmat, np.asarray(y))\n        self.classes_ = self.model_.classes_\n        return self\n\n    def predict(self, X):\n        Xmat = self._build_matrix(X, fit=False)\n        return self.model_.predict(Xmat)\n\n    def predict_proba(self, X):\n        Xmat = self._build_matrix(X, fit=False)\n        return self.model_.predict_proba(Xmat)\n\ndef fit(X_train, y_train, task_spec, seed):\n    model = PairwiseTextStyleLogistic(seed=seed, C=0.5)\n    return model.fit(X_train, y_train)\n",
+    "proposal_mode": "code",
+    "score": 0.6959662853702588,
+    "status": "success",
+    "runtime_seconds": 9.86,
+    "debug_depth": 0,
+    "diagnostics": {
+      "error_count": 505,
+      "sample_count": 1661,
+      "confusion_matrix": [
+        [
+          558,
+          268
+        ],
+        [
+          237,
+          598
+        ]
+      ],
+      "per_class": {
+        "0": {
+          "precision": 0.7018867924528301,
+          "recall": 0.6755447941888619,
+          "f1-score": 0.688463911165947,
+          "support": 826.0
+        },
+        "1": {
+          "precision": 0.6905311778290993,
+          "recall": 0.7161676646706587,
+          "f1-score": 0.7031158142269254,
+          "support": 835.0
+        },
+        "accuracy": 0.6959662853702588,
+        "macro avg": {
+          "precision": 0.6962089851409647,
+          "recall": 0.6958562294297603,
+          "f1-score": 0.6957898626964362,
+          "support": 1661.0
+        },
+        "weighted avg": {
+          "precision": 0.6961782203812978,
+          "recall": 0.6959662853702588,
+          "f1-score": 0.6958295577980463,
+          "support": 1661.0
+        }
+      },
+      "slices": {
+        "no_missing": {
+          "n": 1661,
+          "error_rate": 0.3040337146297411
+        },
+        "short_text": {
+          "n": 845,
+          "error_rate": 0.31005917159763313
+        },
+        "long_text": {
+          "n": 816,
+          "error_rate": 0.2977941176470588
+        }
+      },
+      "examples": [
+        {
+          "row": 2,
+          "truth": 0,
+          "prediction": 1,
+          "features": {
+            "headline_A": "This Video Makes Me Remember Exactly Why I Went To School",
+            "headline_B": "Most People Look At Him And Think He's A Football Player – Except For The Kids Who Know Better"
+          }
+        },
+        {
+          "row": 8,
+          "truth": 0,
+          "prediction": 1,
+          "features": {
+            "headline_A": "They're Taking Beautiful, Thrilling, Emotional Moments From Us And We Have No Idea Who They Are",
+            "headline_B": "I'm Not A Conspiracy Theorist But Learning About Movie Ratings Has Me Reaching For The Tin Foil"
+          }
+        },
+        {
+          "row": 10,
+          "truth": 1,
+          "prediction": 0,
+          "features": {
+            "headline_A": "Folks in this city survive on contaminated water. He calls the city home and is trying to help.",
+            "headline_B": "Folks in this city survive on $3 per day. He calls the city home and is trying to help."
+          }
+        },
+        {
+          "row": 15,
+          "truth": 0,
+          "prediction": 1,
+          "features": {
+            "headline_A": "Why Was This Second-Year Med Student Deprived Of 1,138 Rights Most Americans Have?",
+            "headline_B": "Do You Know What’s Being Largely Overlooked In The Marriage Equality Debate?"
+          }
+        },
+        {
+          "row": 19,
+          "truth": 1,
+          "prediction": 0,
+          "features": {
+            "headline_A": "4 Women Get The \"Cover Model\" Makeover Of Their Dreams… And Then Hate The Results",
+            "headline_B": "4 Ladies Get The \"Cover Model\" Makeover Of Their Dreams… And Then Hate The Results"
+          }
+        },
+        {
+          "row": 21,
+          "truth": 1,
+          "prediction": 0,
+          "features": {
+            "headline_A": "A Girl Was Kicked Off A Soccer Field For Her Hijab. So Her Team Scored One Against Intolerance.",
+            "headline_B": "This Is How One Girl's Soccer Team Red Flagged The Misguided Intolerance Of Their Ref"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "id": "cand_003",
+    "action": "improve",
+    "parent": "cand_000",
+    "family": "invalid_proposal",
+    "hypothesis": "",
+    "status": "error",
+    "score": null,
+    "runtime_seconds": 0,
+    "error": "ValueError: Empty model content, possibly reasoning exhausted the output cap",
+    "repairable": false,
+    "proposal_mode": "code"
+  },
+  {
+    "id": "cand_004",
+    "parent": "cand_002",
+    "action": "improve",
+    "hypothesis": "Reducing pairwise logistic regression C from 1.0 to 0.5 will regularize noisy headline-difference features and improve generalization on short and long comparative pairs.",
+    "change_summary": "Lower the pair_linear regularization strength C from 1.0 to 0.5 while keeping the existing TF-IDF capacity and word n-gram range.",
+    "family": "pair_linear",
+    "parameters": {
+      "C": 0.5,
+      "max_features": 20000,
+      "min_df": 2,
+      "ngram_range": [
+        1,
+        2
+      ]
+    },
+    "code": "from superagent.models import make_baseline\ndef fit(X_train, y_train, task_spec, seed):\n    model = make_baseline('pair_linear', seed=seed, **{'C': 0.5, 'max_features': 20000, 'min_df': 2, 'ngram_range': (1, 2)})\n    return model.fit(X_train, y_train)\n",
+    "proposal_mode": "portfolio",
+    "score": 0.6550270921131849,
+    "status": "success",
+    "runtime_seconds": 3.657,
+    "debug_depth": 0,
+    "diagnostics": {
+      "error_count": 573,
+      "sample_count": 1661,
+      "confusion_matrix": [
+        [
+          532,
+          294
+        ],
+        [
+          279,
+          556
+        ]
+      ],
+      "per_class": {
+        "0": {
+          "precision": 0.655980271270037,
+          "recall": 0.6440677966101694,
+          "f1-score": 0.6499694563225412,
+          "support": 826.0
+        },
+        "1": {
+          "precision": 0.6541176470588236,
+          "recall": 0.665868263473054,
+          "f1-score": 0.6599406528189911,
+          "support": 835.0
+        },
+        "accuracy": 0.6550270921131849,
+        "macro avg": {
+          "precision": 0.6550489591644303,
+          "recall": 0.6549680300416116,
+          "f1-score": 0.6549550545707661,
+          "support": 1661.0
+        },
+        "weighted avg": {
+          "precision": 0.6550439129218351,
+          "recall": 0.6550270921131849,
+          "f1-score": 0.6549820686491732,
+          "support": 1661.0
+        }
+      },
+      "slices": {
+        "no_missing": {
+          "n": 1661,
+          "error_rate": 0.34497290788681517
+        },
+        "short_text": {
+          "n": 845,
+          "error_rate": 0.3680473372781065
+        },
+        "long_text": {
+          "n": 816,
+          "error_rate": 0.32107843137254904
+        }
+      },
+      "examples": [
+        {
+          "row": 2,
+          "truth": 0,
+          "prediction": 1,
+          "features": {
+            "headline_A": "This Video Makes Me Remember Exactly Why I Went To School",
+            "headline_B": "Most People Look At Him And Think He's A Football Player – Except For The Kids Who Know Better"
+          }
+        },
+        {
+          "row": 8,
+          "truth": 0,
+          "prediction": 1,
+          "features": {
+            "headline_A": "They're Taking Beautiful, Thrilling, Emotional Moments From Us And We Have No Idea Who They Are",
+            "headline_B": "I'm Not A Conspiracy Theorist But Learning About Movie Ratings Has Me Reaching For The Tin Foil"
+          }
+        },
+        {
+          "row": 10,
+          "truth": 1,
+          "prediction": 0,
+          "features": {
+            "headline_A": "Folks in this city survive on contaminated water. He calls the city home and is trying to help.",
+            "headline_B": "Folks in this city survive on $3 per day. He calls the city home and is trying to help."
+          }
+        },
+        {
+          "row": 15,
+          "truth": 0,
+          "prediction": 1,
+          "features": {
+            "headline_A": "Why Was This Second-Year Med Student Deprived Of 1,138 Rights Most Americans Have?",
+            "headline_B": "Do You Know What’s Being Largely Overlooked In The Marriage Equality Debate?"
+          }
+        },
+        {
+          "row": 19,
+          "truth": 1,
+          "prediction": 0,
+          "features": {
+            "headline_A": "4 Women Get The \"Cover Model\" Makeover Of Their Dreams… And Then Hate The Results",
+            "headline_B": "4 Ladies Get The \"Cover Model\" Makeover Of Their Dreams… And Then Hate The Results"
+          }
+        },
+        {
+          "row": 24,
+          "truth": 1,
+          "prediction": 0,
+          "features": {
+            "headline_A": "If Another Country Did This To Us, We'd Freak, But Since It's Our Own Food Industry It's Okay. NOT.",
+            "headline_B": "What's The Difference Between Food And Tobacco Industries? You Might Wanna Watch Before You Answer."
+          }
+        }
+      ]
+    }
+  }
+]

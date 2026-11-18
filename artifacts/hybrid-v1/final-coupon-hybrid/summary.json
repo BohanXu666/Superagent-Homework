@@ -1,0 +1,19 @@
+{
+  "status": "success",
+  "backend": "live_llm",
+  "autonomous_run_complete": true,
+  "selected_candidate": "cand_001",
+  "validation_score": 0.7536945812807881,
+  "metric": {
+    "name": "accuracy",
+    "direction": "maximize"
+  },
+  "stop_reason": "step_limit",
+  "experiments": 6,
+  "successful_experiments": 4,
+  "model_calls": 5,
+  "accounted_rmb": 0.117595,
+  "billing_resolved": true,
+  "source_hash": "bd4c9157e133dc8ab2a9f5f5acc9600c183caf4e57cb0fc4ca6fe2bbc2877214",
+  "test_evaluated": false
+}

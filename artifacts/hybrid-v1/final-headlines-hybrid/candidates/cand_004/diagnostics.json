@@ -1,0 +1,111 @@
+{
+  "error_count": 573,
+  "sample_count": 1661,
+  "confusion_matrix": [
+    [
+      532,
+      294
+    ],
+    [
+      279,
+      556
+    ]
+  ],
+  "per_class": {
+    "0": {
+      "precision": 0.655980271270037,
+      "recall": 0.6440677966101694,
+      "f1-score": 0.6499694563225412,
+      "support": 826.0
+    },
+    "1": {
+      "precision": 0.6541176470588236,
+      "recall": 0.665868263473054,
+      "f1-score": 0.6599406528189911,
+      "support": 835.0
+    },
+    "accuracy": 0.6550270921131849,
+    "macro avg": {
+      "precision": 0.6550489591644303,
+      "recall": 0.6549680300416116,
+      "f1-score": 0.6549550545707661,
+      "support": 1661.0
+    },
+    "weighted avg": {
+      "precision": 0.6550439129218351,
+      "recall": 0.6550270921131849,
+      "f1-score": 0.6549820686491732,
+      "support": 1661.0
+    }
+  },
+  "slices": {
+    "no_missing": {
+      "n": 1661,
+      "error_rate": 0.34497290788681517
+    },
+    "short_text": {
+      "n": 845,
+      "error_rate": 0.3680473372781065
+    },
+    "long_text": {
+      "n": 816,
+      "error_rate": 0.32107843137254904
+    }
+  },
+  "examples": [
+    {
+      "row": 2,
+      "truth": 0,
+      "prediction": 1,
+      "features": {
+        "headline_A": "This Video Makes Me Remember Exactly Why I Went To School",
+        "headline_B": "Most People Look At Him And Think He's A Football Player – Except For The Kids Who Know Better"
+      }
+    },
+    {
+      "row": 8,
+      "truth": 0,
+      "prediction": 1,
+      "features": {
+        "headline_A": "They're Taking Beautiful, Thrilling, Emotional Moments From Us And We Have No Idea Who They Are",
+        "headline_B": "I'm Not A Conspiracy Theorist But Learning About Movie Ratings Has Me Reaching For The Tin Foil"
+      }
+    },
+    {
+      "row": 10,
+      "truth": 1,
+      "prediction": 0,
+      "features": {
+        "headline_A": "Folks in this city survive on contaminated water. He calls the city home and is trying to help.",
+        "headline_B": "Folks in this city survive on $3 per day. He calls the city home and is trying to help."
+      }
+    },
+    {
+      "row": 15,
+      "truth": 0,
+      "prediction": 1,
+      "features": {
+        "headline_A": "Why Was This Second-Year Med Student Deprived Of 1,138 Rights Most Americans Have?",
+        "headline_B": "Do You Know What’s Being Largely Overlooked In The Marriage Equality Debate?"
+      }
+    },
+    {
+      "row": 19,
+      "truth": 1,
+      "prediction": 0,
+      "features": {
+        "headline_A": "4 Women Get The \"Cover Model\" Makeover Of Their Dreams… And Then Hate The Results",
+        "headline_B": "4 Ladies Get The \"Cover Model\" Makeover Of Their Dreams… And Then Hate The Results"
+      }
+    },
+    {
+      "row": 24,
+      "truth": 1,
+      "prediction": 0,
+      "features": {
+        "headline_A": "If Another Country Did This To Us, We'd Freak, But Since It's Our Own Food Industry It's Okay. NOT.",
+        "headline_B": "What's The Difference Between Food And Tobacco Industries? You Might Wanna Watch Before You Answer."
+      }
+    }
+  ]
+}

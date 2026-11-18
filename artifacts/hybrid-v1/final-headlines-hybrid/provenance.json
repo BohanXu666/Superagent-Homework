@@ -1,0 +1,52 @@
+{
+  "started_at": "2026-11-17T08:39:00.304675+00:00",
+  "python": "3.11.15 | packaged by Anaconda, Inc. | (main, Mar 11 2026, 17:12:15) [MSC v.1942 64 bit (AMD64)]",
+  "packages": {
+    "numpy": "2.0.2",
+    "pandas": "2.2.3",
+    "scikit-learn": "1.6.1",
+    "scipy": "1.13.1",
+    "catboost": "1.2.10",
+    "lightgbm": "4.5.0",
+    "xgboost": "2.1.4",
+    "Pillow": "12.2.0"
+  },
+  "source_hash": "bd4c9157e133dc8ab2a9f5f5acc9600c183caf4e57cb0fc4ca6fe2bbc2877214",
+  "config": {
+    "budget_rmb": 20.0,
+    "candidate_timeout_seconds": 180,
+    "model": "DeepSeek-V4.1-Flash",
+    "max_output_tokens": 4096,
+    "code_output_tokens": 12288,
+    "max_steps": 5,
+    "initial_drafts": 2,
+    "max_code_attempts": 2,
+    "shortlist_size": 3,
+    "max_debug_depth": 2,
+    "patience": 5,
+    "search_fraction": 0.2,
+    "seed": 42,
+    "strategy": "evidence",
+    "proposal_mode": "hybrid",
+    "api_timeout_seconds": 180,
+    "reasoning_effort": "low",
+    "call_deadline_seconds": 600,
+    "pricing_file": "configs/model_prices.yaml"
+  },
+  "task_spec": {
+    "task_description": "Given two news headlines A and B from an A/B test, predict which had higher observed click-through rate. Label 1 means A had the higher rate; 0 means B did. Inputs are headline_A and headline_B. Generalize from the provided labeled training pairs.",
+    "problem_type": "classification",
+    "modality": "text",
+    "class_labels": [
+      0,
+      1
+    ],
+    "metric": {
+      "name": "accuracy",
+      "direction": "maximize"
+    }
+  },
+  "task_directory": "D:\\PPAIFinal\\Groupp-superagent\\configs\\tasks",
+  "training_hash": "335c0fece873bd4e39c9b67a625ffb096db2cd67a804e6c9b5867f946b9f81ca",
+  "backend": "live_llm"
+}

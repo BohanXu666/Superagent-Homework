@@ -1,4 +1,22 @@
 pricing_date: "2026-10-21"
 currency: RMB
-models: {}
-# Add official standard input/output prices for eligible Qwen or DeepSeek models.
+accounting_policy: official_off_peak_no_cache
+models:
+  DeepSeek-V4-Pro:
+    canonical_version: DeepSeek-V4-Pro-0813
+    release_date: "2026-08-13"
+    input_price_per_million: 4.5
+    output_price_per_million: 13.5
+    price_basis: official_off_peak_cache_miss
+    historical_verification: official_dated_price_image_2026-08-17_effective
+    source: https://api-docs.deepseek.com/zh-cn/news/news260813/
+    price_source: https://api-docs.deepseek.com/zh-cn/quick_start/pricing/
+  DeepSeek-V4.1-Flash:
+    canonical_version: DeepSeek-V4.1-Flash-1017
+    release_date: "2026-10-17"
+    input_price_per_million: 1.0
+    output_price_per_million: 4.0
+    price_basis: official_off_peak_cache_miss
+    historical_verification: official_dated_price_image_2026-09-10_effective
+    source: https://api-docs.deepseek.com/zh-cn/news/news261017/
+    price_source: https://api-docs.deepseek.com/zh-cn/quick_start/pricing/

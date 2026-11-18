@@ -1,0 +1,51 @@
+{
+  "split": "train",
+  "sample_count": 6640,
+  "feature_count": 2,
+  "feature_columns": [
+    "headline_A",
+    "headline_B"
+  ],
+  "feature_types": {
+    "headline_A": "object",
+    "headline_B": "object"
+  },
+  "missing_values": {
+    "headline_A": 0,
+    "headline_B": 0
+  },
+  "label_distribution": {
+    "0": 3300,
+    "1": 3340
+  },
+  "category_cardinality": {
+    "headline_A": 6196,
+    "headline_B": 6204
+  },
+  "text_length": {
+    "headline_A": {
+      "non_missing_count": 6640,
+      "mean_chars": 81.44,
+      "max_chars": 128
+    },
+    "headline_B": {
+      "non_missing_count": 6640,
+      "mean_chars": 81.31,
+      "max_chars": 128
+    }
+  },
+  "sample_rows": [
+    {
+      "headline_A": "The Real Reason Why Your Kids Are Less Biased Than You Are",
+      "headline_B": "The Real Reason Why Our Kids Are Less Racist Than We Are"
+    },
+    {
+      "headline_A": "What if you could help a blind person 'see' when they need it most?",
+      "headline_B": "Smartphones now can help a blind person 'see.' Not kidding."
+    },
+    {
+      "headline_A": "1 Reason You Can’t Leave Is Because Your Partner Won’t Let You Get To The $$ You Need To Go",
+      "headline_B": "Let’s Start Talking About Helping Abuse Victims Regain $$ Control And The Possibility Of Freedom"
+    }
+  ]
+}

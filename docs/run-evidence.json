@@ -1,0 +1,604 @@
+{
+  "scope": "All development runs, including failures; validated task test metrics shown only if separately frozen/evaluated",
+  "totals": {
+    "known_experiment_cost_rmb": 1.695092,
+    "unknown_usage_calls": 3.0,
+    "unknown_reserved_rmb": 0.42509699999999995,
+    "known_probe_cost_rmb": 0.20567349999999998
+  },
+  "probes": [
+    {
+      "name": "runs\\probes\\nonthinking",
+      "known_cost_rmb": 0.122472
+    },
+    {
+      "name": "full-request",
+      "known_cost_rmb": 0.0678375
+    },
+    {
+      "name": "flash",
+      "known_cost_rmb": 0.003385
+    },
+    {
+      "name": "streaming",
+      "known_cost_rmb": 0.011232
+    },
+    {
+      "name": "initial_connectivity",
+      "known_cost_rmb": 0.000747
+    }
+  ],
+  "runs": [
+    {
+      "run": "breadth-numeric_binary-evidence-42",
+      "status": "success",
+      "autonomous_complete": true,
+      "model": "DeepSeek-V4.1-Flash",
+      "mode": "portfolio",
+      "strategy": "evidence",
+      "source_hash": "bd4c9157e133dc8ab2a9f5f5acc9600c183caf4e57cb0fc4ca6fe2bbc2877214",
+      "training_hash": "c929633235487e03190a95aa7dffc3fbd3790b2698483d51f7ca5ed0a0c903a9",
+      "validation_accuracy": 0.9824561403508771,
+      "valid_llm_candidates": 3,
+      "calls": 3,
+      "known_cost_rmb": 0.008832,
+      "unknown_usage_calls": 0,
+      "unknown_reserved_rmb": 0,
+      "reasoning_tokens": 928,
+      "completion_tokens": 1193,
+      "errors": []
+    },
+    {
+      "run": "breadth-small_multiclass-evidence-42",
+      "status": "success",
+      "autonomous_complete": true,
+      "model": "DeepSeek-V4.1-Flash",
+      "mode": "portfolio",
+      "strategy": "evidence",
+      "source_hash": "bd4c9157e133dc8ab2a9f5f5acc9600c183caf4e57cb0fc4ca6fe2bbc2877214",
+      "training_hash": "093049cdd181e21a1c15831d0c66a5b4d59ebb841dd625d8ffdb5cb3d13bea92",
+      "validation_accuracy": 1.0,
+      "valid_llm_candidates": 3,
+      "calls": 3,
+      "known_cost_rmb": 0.013484,
+      "unknown_usage_calls": 0,
+      "unknown_reserved_rmb": 0,
+      "reasoning_tokens": 2172,
+      "completion_tokens": 2403,
+      "errors": []
+    },
+    {
+      "run": "final-coupon-hybrid",
+      "status": "success",
+      "autonomous_complete": true,
+      "model": "DeepSeek-V4.1-Flash",
+      "mode": "hybrid",
+      "strategy": "evidence",
+      "source_hash": "bd4c9157e133dc8ab2a9f5f5acc9600c183caf4e57cb0fc4ca6fe2bbc2877214",
+      "training_hash": "035f3b0326d60a514f3e9c629d10e3d3acd7e734514f562e86975d864e89f90d",
+      "validation_accuracy": 0.7536945812807881,
+      "valid_llm_candidates": 3,
+      "calls": 5,
+      "known_cost_rmb": 0.117595,
+      "unknown_usage_calls": 0,
+      "unknown_reserved_rmb": 0,
+      "reasoning_tokens": 25523,
+      "completion_tokens": 26533,
+      "errors": [
+        {
+          "id": "cand_002",
+          "error": "ValueError: Model response truncated; charged usage preserved"
+        },
+        {
+          "id": "cand_003",
+          "error": "ValueError: Empty model content, possibly reasoning exhausted the output cap"
+        }
+      ],
+      "final_test": {
+        "timestamp": "2026-11-17T09:00:07.876204+00:00",
+        "phase": "final_test",
+        "metric": "accuracy",
+        "score": 0.7721718565234529,
+        "samples": 2537,
+        "selected_candidate": "cand_001",
+        "source_hash": "bd4c9157e133dc8ab2a9f5f5acc9600c183caf4e57cb0fc4ca6fe2bbc2877214"
+      }
+    },
+    {
+      "run": "final-headlines-hybrid",
+      "status": "success",
+      "autonomous_complete": true,
+      "model": "DeepSeek-V4.1-Flash",
+      "mode": "hybrid",
+      "strategy": "evidence",
+      "source_hash": "bd4c9157e133dc8ab2a9f5f5acc9600c183caf4e57cb0fc4ca6fe2bbc2877214",
+      "training_hash": "335c0fece873bd4e39c9b67a625ffb096db2cd67a804e6c9b5867f946b9f81ca",
+      "validation_accuracy": 0.6914893617021277,
+      "valid_llm_candidates": 4,
+      "calls": 5,
+      "known_cost_rmb": 0.109828,
+      "unknown_usage_calls": 0,
+      "unknown_reserved_rmb": 0,
+      "reasoning_tokens": 23275,
+      "completion_tokens": 25163,
+      "errors": [
+        {
+          "id": "cand_003",
+          "error": "ValueError: Empty model content, possibly reasoning exhausted the output cap"
+        }
+      ],
+      "final_test": {
+        "timestamp": "2026-11-17T09:00:14.328821+00:00",
+        "phase": "final_test",
+        "metric": "accuracy",
+        "score": 0.6936881188118812,
+        "samples": 3232,
+        "selected_candidate": "cand_002",
+        "source_hash": "bd4c9157e133dc8ab2a9f5f5acc9600c183caf4e57cb0fc4ca6fe2bbc2877214"
+      }
+    },
+    {
+      "run": "offline-digits_image-evidence-42",
+      "status": "success",
+      "autonomous_complete": false,
+      "model": "DeepSeek-V4-Pro",
+      "mode": "code",
+      "strategy": "evidence",
+      "source_hash": "3ff636a3e4c744f3fe52a345c17f8d2d7c68ac46cdfa59be5c3c79afd4449f28",
+      "training_hash": "e4234b2131efe64fd872feb30ad4b7ae2edc8ad901b3eefbd2e1c818d996d097",
+      "validation_accuracy": 0.975,
+      "valid_llm_candidates": 3,
+      "calls": 0,
+      "known_cost_rmb": 0,
+      "unknown_usage_calls": 0,
+      "unknown_reserved_rmb": 0,
+      "reasoning_tokens": 0,
+      "completion_tokens": 0,
+      "errors": []
+    },
+    {
+      "run": "offline-mixed_missing-evidence-42",
+      "status": "success",
+      "autonomous_complete": false,
+      "model": "DeepSeek-V4-Pro",
+      "mode": "code",
+      "strategy": "evidence",
+      "source_hash": "3ff636a3e4c744f3fe52a345c17f8d2d7c68ac46cdfa59be5c3c79afd4449f28",
+      "training_hash": "2822629b86ac7b00881d9a2ec6bb38e44cc99910ec1757274f6a5e9b7cd7bd0e",
+      "validation_accuracy": 0.7111111111111111,
+      "valid_llm_candidates": 3,
+      "calls": 0,
+      "known_cost_rmb": 0,
+      "unknown_usage_calls": 0,
+      "unknown_reserved_rmb": 0,
+      "reasoning_tokens": 0,
+      "completion_tokens": 0,
+      "errors": []
+    },
+    {
+      "run": "offline-numeric_binary-evidence-42",
+      "status": "success",
+      "autonomous_complete": false,
+      "model": "DeepSeek-V4-Pro",
+      "mode": "code",
+      "strategy": "evidence",
+      "source_hash": "3ff636a3e4c744f3fe52a345c17f8d2d7c68ac46cdfa59be5c3c79afd4449f28",
+      "training_hash": "c929633235487e03190a95aa7dffc3fbd3790b2698483d51f7ca5ed0a0c903a9",
+      "validation_accuracy": 0.9824561403508771,
+      "valid_llm_candidates": 3,
+      "calls": 0,
+      "known_cost_rmb": 0,
+      "unknown_usage_calls": 0,
+      "unknown_reserved_rmb": 0,
+      "reasoning_tokens": 0,
+      "completion_tokens": 0,
+      "errors": []
+    },
+    {
+      "run": "offline-synthetic_text-evidence-42",
+      "status": "success",
+      "autonomous_complete": false,
+      "model": "DeepSeek-V4-Pro",
+      "mode": "code",
+      "strategy": "evidence",
+      "source_hash": "3ff636a3e4c744f3fe52a345c17f8d2d7c68ac46cdfa59be5c3c79afd4449f28",
+      "training_hash": "01627c4f5b3337ba89016cff6049514cd10e943ce7872e98563375a6281a53d7",
+      "validation_accuracy": 1.0,
+      "valid_llm_candidates": 3,
+      "calls": 0,
+      "known_cost_rmb": 0,
+      "unknown_usage_calls": 0,
+      "unknown_reserved_rmb": 0,
+      "reasoning_tokens": 0,
+      "completion_tokens": 0,
+      "errors": []
+    },
+    {
+      "run": "paired-mixed_missing-aide-42",
+      "status": "developer_interrupted",
+      "autonomous_complete": false,
+      "model": "DeepSeek-V4-Pro",
+      "mode": "code",
+      "strategy": "aide",
+      "source_hash": "bd4c9157e133dc8ab2a9f5f5acc9600c183caf4e57cb0fc4ca6fe2bbc2877214",
+      "training_hash": "2822629b86ac7b00881d9a2ec6bb38e44cc99910ec1757274f6a5e9b7cd7bd0e",
+      "validation_accuracy": null,
+      "valid_llm_candidates": 0,
+      "calls": 0,
+      "known_cost_rmb": 0,
+      "unknown_usage_calls": 1,
+      "unknown_reserved_rmb": 0.1318995,
+      "reasoning_tokens": 0,
+      "completion_tokens": 0,
+      "errors": []
+    },
+    {
+      "run": "paired-plan-digits_image-aide-42",
+      "status": "success",
+      "autonomous_complete": true,
+      "model": "DeepSeek-V4.1-Flash",
+      "mode": "portfolio",
+      "strategy": "aide",
+      "source_hash": "bd4c9157e133dc8ab2a9f5f5acc9600c183caf4e57cb0fc4ca6fe2bbc2877214",
+      "training_hash": "e4234b2131efe64fd872feb30ad4b7ae2edc8ad901b3eefbd2e1c818d996d097",
+      "validation_accuracy": 0.975,
+      "valid_llm_candidates": 4,
+      "calls": 4,
+      "known_cost_rmb": 0.010003,
+      "unknown_usage_calls": 0,
+      "unknown_reserved_rmb": 0,
+      "reasoning_tokens": 1053,
+      "completion_tokens": 1370,
+      "errors": []
+    },
+    {
+      "run": "paired-plan-digits_image-evidence-42",
+      "status": "success",
+      "autonomous_complete": true,
+      "model": "DeepSeek-V4.1-Flash",
+      "mode": "portfolio",
+      "strategy": "evidence",
+      "source_hash": "bd4c9157e133dc8ab2a9f5f5acc9600c183caf4e57cb0fc4ca6fe2bbc2877214",
+      "training_hash": "e4234b2131efe64fd872feb30ad4b7ae2edc8ad901b3eefbd2e1c818d996d097",
+      "validation_accuracy": 0.975,
+      "valid_llm_candidates": 3,
+      "calls": 4,
+      "known_cost_rmb": 0.014434,
+      "unknown_usage_calls": 0,
+      "unknown_reserved_rmb": 0,
+      "reasoning_tokens": 1516,
+      "completion_tokens": 1885,
+      "errors": [
+        {
+          "id": "cand_003",
+          "error": "JSONDecodeError: Expecting value: line 1 column 424 (char 423)"
+        }
+      ]
+    },
+    {
+      "run": "paired-plan-mixed_missing-aide-42",
+      "status": "success",
+      "autonomous_complete": true,
+      "model": "DeepSeek-V4.1-Flash",
+      "mode": "portfolio",
+      "strategy": "aide",
+      "source_hash": "bd4c9157e133dc8ab2a9f5f5acc9600c183caf4e57cb0fc4ca6fe2bbc2877214",
+      "training_hash": "2822629b86ac7b00881d9a2ec6bb38e44cc99910ec1757274f6a5e9b7cd7bd0e",
+      "validation_accuracy": 0.75,
+      "valid_llm_candidates": 4,
+      "calls": 4,
+      "known_cost_rmb": 0.010933,
+      "unknown_usage_calls": 0,
+      "unknown_reserved_rmb": 0,
+      "reasoning_tokens": 1156,
+      "completion_tokens": 1528,
+      "errors": []
+    },
+    {
+      "run": "paired-plan-mixed_missing-evidence-42",
+      "status": "success",
+      "autonomous_complete": true,
+      "model": "DeepSeek-V4.1-Flash",
+      "mode": "portfolio",
+      "strategy": "evidence",
+      "source_hash": "bd4c9157e133dc8ab2a9f5f5acc9600c183caf4e57cb0fc4ca6fe2bbc2877214",
+      "training_hash": "2822629b86ac7b00881d9a2ec6bb38e44cc99910ec1757274f6a5e9b7cd7bd0e",
+      "validation_accuracy": 0.75,
+      "valid_llm_candidates": 4,
+      "calls": 4,
+      "known_cost_rmb": 0.015756,
+      "unknown_usage_calls": 0,
+      "unknown_reserved_rmb": 0,
+      "reasoning_tokens": 1711,
+      "completion_tokens": 2117,
+      "errors": []
+    },
+    {
+      "run": "paired-plan-real_text-aide-42",
+      "status": "success",
+      "autonomous_complete": true,
+      "model": "DeepSeek-V4.1-Flash",
+      "mode": "portfolio",
+      "strategy": "aide",
+      "source_hash": "bd4c9157e133dc8ab2a9f5f5acc9600c183caf4e57cb0fc4ca6fe2bbc2877214",
+      "training_hash": "01840d797bfd10b392b497b591252c29915ed52f1d7b6b636c67fcb286d4df74",
+      "validation_accuracy": 0.9138513513513513,
+      "valid_llm_candidates": 4,
+      "calls": 4,
+      "known_cost_rmb": 0.010397000000000002,
+      "unknown_usage_calls": 0,
+      "unknown_reserved_rmb": 0,
+      "reasoning_tokens": 1286,
+      "completion_tokens": 1619,
+      "errors": []
+    },
+    {
+      "run": "paired-plan-real_text-evidence-42",
+      "status": "success",
+      "autonomous_complete": true,
+      "model": "DeepSeek-V4.1-Flash",
+      "mode": "portfolio",
+      "strategy": "evidence",
+      "source_hash": "bd4c9157e133dc8ab2a9f5f5acc9600c183caf4e57cb0fc4ca6fe2bbc2877214",
+      "training_hash": "01840d797bfd10b392b497b591252c29915ed52f1d7b6b636c67fcb286d4df74",
+      "validation_accuracy": 0.9138513513513513,
+      "valid_llm_candidates": 3,
+      "calls": 4,
+      "known_cost_rmb": 0.019875,
+      "unknown_usage_calls": 0,
+      "unknown_reserved_rmb": 0,
+      "reasoning_tokens": 2830,
+      "completion_tokens": 3192,
+      "errors": [
+        {
+          "id": "cand_003",
+          "error": "ValueError: Parameter max_depth outside supported development resource bounds"
+        }
+      ]
+    },
+    {
+      "run": "v1-numeric-evidence",
+      "status": "success",
+      "autonomous_complete": false,
+      "model": "DeepSeek-V4-Pro",
+      "mode": "code",
+      "strategy": "evidence",
+      "source_hash": "7324f7259f6cf15383736f5bde6f904a968461d6699800bcb2fee8d279ea7bc5",
+      "training_hash": "c929633235487e03190a95aa7dffc3fbd3790b2698483d51f7ca5ed0a0c903a9",
+      "validation_accuracy": 0.9736842105263158,
+      "valid_llm_candidates": 0,
+      "calls": 1,
+      "known_cost_rmb": 0,
+      "unknown_usage_calls": 1,
+      "unknown_reserved_rmb": 0.156429,
+      "reasoning_tokens": 0,
+      "completion_tokens": 0,
+      "errors": []
+    },
+    {
+      "run": "v1-text-evidence",
+      "status": "success",
+      "autonomous_complete": false,
+      "model": "DeepSeek-V4-Pro",
+      "mode": "code",
+      "strategy": "evidence",
+      "source_hash": "7324f7259f6cf15383736f5bde6f904a968461d6699800bcb2fee8d279ea7bc5",
+      "training_hash": "01627c4f5b3337ba89016cff6049514cd10e943ce7872e98563375a6281a53d7",
+      "validation_accuracy": 1.0,
+      "valid_llm_candidates": 0,
+      "calls": 1,
+      "known_cost_rmb": 0,
+      "unknown_usage_calls": 1,
+      "unknown_reserved_rmb": 0.1367685,
+      "reasoning_tokens": 0,
+      "completion_tokens": 0,
+      "errors": []
+    },
+    {
+      "run": "v2-mixed-evidence",
+      "status": "success",
+      "autonomous_complete": false,
+      "model": "DeepSeek-V4-Pro",
+      "mode": "code",
+      "strategy": "evidence",
+      "source_hash": "0a2d9822f6968e950f8918c7b708b20d83859173067e0417427281809ba22c87",
+      "training_hash": "2822629b86ac7b00881d9a2ec6bb38e44cc99910ec1757274f6a5e9b7cd7bd0e",
+      "validation_accuracy": 0.6277777777777778,
+      "valid_llm_candidates": 0,
+      "calls": 4,
+      "known_cost_rmb": 0.47988899999999995,
+      "unknown_usage_calls": 0,
+      "unknown_reserved_rmb": 0,
+      "reasoning_tokens": 32768,
+      "completion_tokens": 32768,
+      "errors": [
+        {
+          "id": "cand_000",
+          "error": "ValueError: Empty model content, possibly reasoning exhausted the output cap"
+        },
+        {
+          "id": "cand_001",
+          "error": "ValueError: Empty model content, possibly reasoning exhausted the output cap"
+        },
+        {
+          "id": "cand_002",
+          "error": "ValueError: Empty model content, possibly reasoning exhausted the output cap"
+        },
+        {
+          "id": "cand_003",
+          "error": "ValueError: Empty model content, possibly reasoning exhausted the output cap"
+        }
+      ]
+    },
+    {
+      "run": "v2-realtext-evidence",
+      "status": "success",
+      "autonomous_complete": false,
+      "model": "DeepSeek-V4-Pro",
+      "mode": "code",
+      "strategy": "evidence",
+      "source_hash": "0a2d9822f6968e950f8918c7b708b20d83859173067e0417427281809ba22c87",
+      "training_hash": "01840d797bfd10b392b497b591252c29915ed52f1d7b6b636c67fcb286d4df74",
+      "validation_accuracy": 0.9121621621621622,
+      "valid_llm_candidates": 0,
+      "calls": 4,
+      "known_cost_rmb": 0.472914,
+      "unknown_usage_calls": 0,
+      "unknown_reserved_rmb": 0,
+      "reasoning_tokens": 32768,
+      "completion_tokens": 32768,
+      "errors": [
+        {
+          "id": "cand_000",
+          "error": "ValueError: Empty model content, possibly reasoning exhausted the output cap"
+        },
+        {
+          "id": "cand_001",
+          "error": "ValueError: Empty model content, possibly reasoning exhausted the output cap"
+        },
+        {
+          "id": "cand_002",
+          "error": "ValueError: Empty model content, possibly reasoning exhausted the output cap"
+        },
+        {
+          "id": "cand_003",
+          "error": "ValueError: Empty model content, possibly reasoning exhausted the output cap"
+        }
+      ]
+    },
+    {
+      "run": "v3-digits-portfolio",
+      "status": "success",
+      "autonomous_complete": true,
+      "model": "DeepSeek-V4.1-Flash",
+      "mode": "portfolio",
+      "strategy": "evidence",
+      "source_hash": "8dd597c71d9e1eee12856a5f3189b3977dfdf86b809efc720eec167af67b3921",
+      "training_hash": "e4234b2131efe64fd872feb30ad4b7ae2edc8ad901b3eefbd2e1c818d996d097",
+      "validation_accuracy": 0.975,
+      "valid_llm_candidates": 3,
+      "calls": 3,
+      "known_cost_rmb": 0.009033,
+      "unknown_usage_calls": 0,
+      "unknown_reserved_rmb": 0,
+      "reasoning_tokens": 876,
+      "completion_tokens": 1126,
+      "errors": []
+    },
+    {
+      "run": "v3-mixed-code-flash",
+      "status": "success",
+      "autonomous_complete": false,
+      "model": "DeepSeek-V4.1-Flash",
+      "mode": "code",
+      "strategy": "evidence",
+      "source_hash": "4515e4444fba322a5d79dfe69d94f5e18c56a6df1dce9fccc9fe79e75c38595f",
+      "training_hash": "2822629b86ac7b00881d9a2ec6bb38e44cc99910ec1757274f6a5e9b7cd7bd0e",
+      "validation_accuracy": 0.6277777777777778,
+      "valid_llm_candidates": 0,
+      "calls": 4,
+      "known_cost_rmb": 0.136874,
+      "unknown_usage_calls": 0,
+      "unknown_reserved_rmb": 0,
+      "reasoning_tokens": 28384,
+      "completion_tokens": 32768,
+      "errors": [
+        {
+          "id": "cand_000",
+          "error": "ValueError: Empty model content, possibly reasoning exhausted the output cap"
+        },
+        {
+          "id": "cand_001",
+          "error": "ValueError: Model response truncated; charged usage preserved"
+        },
+        {
+          "id": "cand_002",
+          "error": "ValueError: Empty model content, possibly reasoning exhausted the output cap"
+        },
+        {
+          "id": "cand_003",
+          "error": "ValueError: Empty model content, possibly reasoning exhausted the output cap"
+        }
+      ]
+    },
+    {
+      "run": "v3-mixed-portfolio",
+      "status": "success",
+      "autonomous_complete": true,
+      "model": "DeepSeek-V4-Pro",
+      "mode": "portfolio",
+      "strategy": "evidence",
+      "source_hash": "8dd597c71d9e1eee12856a5f3189b3977dfdf86b809efc720eec167af67b3921",
+      "training_hash": "2822629b86ac7b00881d9a2ec6bb38e44cc99910ec1757274f6a5e9b7cd7bd0e",
+      "validation_accuracy": 0.7222222222222222,
+      "valid_llm_candidates": 1,
+      "calls": 3,
+      "known_cost_rmb": 0.14517000000000002,
+      "unknown_usage_calls": 0,
+      "unknown_reserved_rmb": 0,
+      "reasoning_tokens": 9104,
+      "completion_tokens": 9188,
+      "errors": [
+        {
+          "id": "cand_001",
+          "error": "ValueError: Empty model content, possibly reasoning exhausted the output cap"
+        },
+        {
+          "id": "cand_002",
+          "error": "ValueError: Empty model content, possibly reasoning exhausted the output cap"
+        }
+      ]
+    },
+    {
+      "run": "v3-realtext-code-flash",
+      "status": "success",
+      "autonomous_complete": true,
+      "model": "DeepSeek-V4.1-Flash",
+      "mode": "code",
+      "strategy": "evidence",
+      "source_hash": "8dd597c71d9e1eee12856a5f3189b3977dfdf86b809efc720eec167af67b3921",
+      "training_hash": "01840d797bfd10b392b497b591252c29915ed52f1d7b6b636c67fcb286d4df74",
+      "validation_accuracy": 0.9206081081081081,
+      "valid_llm_candidates": 1,
+      "calls": 4,
+      "known_cost_rmb": 0.109738,
+      "unknown_usage_calls": 0,
+      "unknown_reserved_rmb": 0,
+      "reasoning_tokens": 20752,
+      "completion_tokens": 25469,
+      "errors": [
+        {
+          "id": "cand_000",
+          "error": "ValueError: Model response truncated; charged usage preserved"
+        },
+        {
+          "id": "cand_001",
+          "error": "RuntimeError: Traceback (most recent call last):\n  File \"<frozen runpy>\", line 198, in _run_module_as_main\n  File \"<frozen runpy>\", line 88, in _run_code\n  File \"D:\\PPAIFinal\\Groupp-superagent\\runs\\experiments\\v3-realtext-code-flash\\runtime\\superagent\\execution\\worker.py\", line 49, in <module>\n    main()\n  File \"D:\\PPAIFinal\\Groupp-superagent\\runs\\experiments\\v3-realtext-code-flash\\runtime\\superag"
+        },
+        {
+          "id": "cand_003",
+          "error": "ValueError: Empty model content, possibly reasoning exhausted the output cap"
+        }
+      ]
+    },
+    {
+      "run": "v4-realtext-portfolio-flash",
+      "status": "success",
+      "autonomous_complete": true,
+      "model": "DeepSeek-V4.1-Flash",
+      "mode": "portfolio",
+      "strategy": "evidence",
+      "source_hash": "4515e4444fba322a5d79dfe69d94f5e18c56a6df1dce9fccc9fe79e75c38595f",
+      "training_hash": "01840d797bfd10b392b497b591252c29915ed52f1d7b6b636c67fcb286d4df74",
+      "validation_accuracy": 0.9138513513513513,
+      "valid_llm_candidates": 3,
+      "calls": 3,
+      "known_cost_rmb": 0.010336999999999999,
+      "unknown_usage_calls": 0,
+      "unknown_reserved_rmb": 0,
+      "reasoning_tokens": 1186,
+      "completion_tokens": 1442,
+      "errors": []
+    }
+  ]
+}

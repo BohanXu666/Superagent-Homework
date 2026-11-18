@@ -1,0 +1,111 @@
+{
+  "error_count": 298,
+  "sample_count": 940,
+  "confusion_matrix": [
+    [
+      308,
+      151
+    ],
+    [
+      147,
+      334
+    ]
+  ],
+  "per_class": {
+    "0": {
+      "precision": 0.676923076923077,
+      "recall": 0.6710239651416122,
+      "f1-score": 0.6739606126914661,
+      "support": 459.0
+    },
+    "1": {
+      "precision": 0.688659793814433,
+      "recall": 0.6943866943866944,
+      "f1-score": 0.6915113871635611,
+      "support": 481.0
+    },
+    "accuracy": 0.6829787234042554,
+    "macro avg": {
+      "precision": 0.682791435368755,
+      "recall": 0.6827053297641533,
+      "f1-score": 0.6827359999275135,
+      "support": 940.0
+    },
+    "weighted avg": {
+      "precision": 0.6829287799281218,
+      "recall": 0.6829787234042554,
+      "f1-score": 0.6829413813309105,
+      "support": 940.0
+    }
+  },
+  "slices": {
+    "no_missing": {
+      "n": 940,
+      "error_rate": 0.3170212765957447
+    },
+    "short_text": {
+      "n": 486,
+      "error_rate": 0.3065843621399177
+    },
+    "long_text": {
+      "n": 454,
+      "error_rate": 0.32819383259911894
+    }
+  },
+  "examples": [
+    {
+      "row": 1,
+      "truth": 1,
+      "prediction": 0,
+      "features": {
+        "headline_A": "Nursing home residents are certain this tiny dog is from heaven. After seeing her in action I agree!",
+        "headline_B": "This adorable little teacup Poodle does more than just look cute. She brings joy to the elderly."
+      }
+    },
+    {
+      "row": 2,
+      "truth": 0,
+      "prediction": 1,
+      "features": {
+        "headline_A": "This Cat Is Your New Role Model",
+        "headline_B": "You Can Learn A Lot From A Cat. Especially A Cat Who Cares."
+      }
+    },
+    {
+      "row": 4,
+      "truth": 0,
+      "prediction": 1,
+      "features": {
+        "headline_A": "Since When Did Vacant Buildings Become So Sexy? When They Started Empowering Communities.",
+        "headline_B": "You Know That House On The Corner That Man With The 10 Cats Lived In? Yep, Talkin’ About That One."
+      }
+    },
+    {
+      "row": 6,
+      "truth": 1,
+      "prediction": 0,
+      "features": {
+        "headline_A": "Most Of The Things Congressman Schock Did Were Legal. So Why Is He In Hot Water?",
+        "headline_B": "The Not-So-Shocking Naked Truth About Congressman Schock And Every Other Member Of Congress"
+      }
+    },
+    {
+      "row": 9,
+      "truth": 1,
+      "prediction": 0,
+      "features": {
+        "headline_A": "It's Remarkable That We Have Been Around All This Time And Still Can't Shake The Habit",
+        "headline_B": "It's Remarkable That Humans Have Been Around All This Time And Still Can't Shake The Habit"
+      }
+    },
+    {
+      "row": 16,
+      "truth": 1,
+      "prediction": 0,
+      "features": {
+        "headline_A": "What Muhammad Ali Said In 1971 Was Both Funny And Shocking Then. But Listen To It Today.",
+        "headline_B": "I Had No Idea Muhammad Ali Was Not Just An Incredible Athlete. He Was Also Hilarious. And Spot On."
+      }
+    }
+  ]
+}

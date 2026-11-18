@@ -1,0 +1,21 @@
+{
+  "selected_candidate": "cand_002",
+  "validation_score": 0.6914893617021277,
+  "task_spec": {
+    "task_description": "Given two news headlines A and B from an A/B test, predict which had higher observed click-through rate. Label 1 means A had the higher rate; 0 means B did. Inputs are headline_A and headline_B. Generalize from the provided labeled training pairs.",
+    "problem_type": "classification",
+    "modality": "text",
+    "class_labels": [
+      0,
+      1
+    ],
+    "metric": {
+      "name": "accuracy",
+      "direction": "maximize"
+    }
+  },
+  "source_hash": "bd4c9157e133dc8ab2a9f5f5acc9600c183caf4e57cb0fc4ca6fe2bbc2877214",
+  "solution_hash": "233216aaab883e6fad36910031c004534cb1d6362e2c73002a9105c54f7e5d42",
+  "seed": 42,
+  "model_hash": "35a638282731eeafc699e99fc9bc89feb069ccfd7704c21f7313b789b53d6ae6"
+}

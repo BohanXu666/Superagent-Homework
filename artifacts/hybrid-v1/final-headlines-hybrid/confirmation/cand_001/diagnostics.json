@@ -1,0 +1,111 @@
+{
+  "error_count": 307,
+  "sample_count": 940,
+  "confusion_matrix": [
+    [
+      305,
+      154
+    ],
+    [
+      153,
+      328
+    ]
+  ],
+  "per_class": {
+    "0": {
+      "precision": 0.665938864628821,
+      "recall": 0.664488017429194,
+      "f1-score": 0.6652126499454744,
+      "support": 459.0
+    },
+    "1": {
+      "precision": 0.6804979253112033,
+      "recall": 0.681912681912682,
+      "f1-score": 0.6812045690550363,
+      "support": 481.0
+    },
+    "accuracy": 0.6734042553191489,
+    "macro avg": {
+      "precision": 0.6732183949700121,
+      "recall": 0.673200349670938,
+      "f1-score": 0.6732086095002554,
+      "support": 940.0
+    },
+    "weighted avg": {
+      "precision": 0.6733887669567209,
+      "recall": 0.6734042553191489,
+      "f1-score": 0.673395748979197,
+      "support": 940.0
+    }
+  },
+  "slices": {
+    "no_missing": {
+      "n": 940,
+      "error_rate": 0.32659574468085106
+    },
+    "short_text": {
+      "n": 486,
+      "error_rate": 0.3271604938271605
+    },
+    "long_text": {
+      "n": 454,
+      "error_rate": 0.32599118942731276
+    }
+  },
+  "examples": [
+    {
+      "row": 1,
+      "truth": 1,
+      "prediction": 0,
+      "features": {
+        "headline_A": "Nursing home residents are certain this tiny dog is from heaven. After seeing her in action I agree!",
+        "headline_B": "This adorable little teacup Poodle does more than just look cute. She brings joy to the elderly."
+      }
+    },
+    {
+      "row": 2,
+      "truth": 0,
+      "prediction": 1,
+      "features": {
+        "headline_A": "This Cat Is Your New Role Model",
+        "headline_B": "You Can Learn A Lot From A Cat. Especially A Cat Who Cares."
+      }
+    },
+    {
+      "row": 4,
+      "truth": 0,
+      "prediction": 1,
+      "features": {
+        "headline_A": "Since When Did Vacant Buildings Become So Sexy? When They Started Empowering Communities.",
+        "headline_B": "You Know That House On The Corner That Man With The 10 Cats Lived In? Yep, Talkin’ About That One."
+      }
+    },
+    {
+      "row": 6,
+      "truth": 1,
+      "prediction": 0,
+      "features": {
+        "headline_A": "Most Of The Things Congressman Schock Did Were Legal. So Why Is He In Hot Water?",
+        "headline_B": "The Not-So-Shocking Naked Truth About Congressman Schock And Every Other Member Of Congress"
+      }
+    },
+    {
+      "row": 9,
+      "truth": 1,
+      "prediction": 0,
+      "features": {
+        "headline_A": "It's Remarkable That We Have Been Around All This Time And Still Can't Shake The Habit",
+        "headline_B": "It's Remarkable That Humans Have Been Around All This Time And Still Can't Shake The Habit"
+      }
+    },
+    {
+      "row": 14,
+      "truth": 1,
+      "prediction": 0,
+      "features": {
+        "headline_A": "Imagine A World Where Speeders Get Tickets And People Who Obey The Law Get AWESOME.",
+        "headline_B": "Speed Cameras That Pay YOU? Yes, Please!"
+      }
+    }
+  ]
+}

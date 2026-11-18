@@ -1,0 +1,2 @@
+# Preserve the exact Python bytes used by the frozen v1 source hash.
+*.py -text whitespace=cr-at-eol

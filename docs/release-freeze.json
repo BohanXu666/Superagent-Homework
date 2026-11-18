@@ -1,0 +1,22 @@
+{
+  "frozen_at": "2026-11-17T09:00:02.958089+00:00",
+  "source_hash": "bd4c9157e133dc8ab2a9f5f5acc9600c183caf4e57cb0fc4ca6fe2bbc2877214",
+  "configuration": "configs/hybrid.yaml",
+  "course_runs": [
+    {
+      "run": "final-coupon-hybrid",
+      "source_hash": "bd4c9157e133dc8ab2a9f5f5acc9600c183caf4e57cb0fc4ca6fe2bbc2877214",
+      "selected_candidate": "cand_001",
+      "validation_accuracy": 0.7536945812807881,
+      "model_cost_rmb": 0.117595
+    },
+    {
+      "run": "final-headlines-hybrid",
+      "source_hash": "bd4c9157e133dc8ab2a9f5f5acc9600c183caf4e57cb0fc4ca6fe2bbc2877214",
+      "selected_candidate": "cand_002",
+      "validation_accuracy": 0.6914893617021277,
+      "model_cost_rmb": 0.109828
+    }
+  ],
+  "policy": "No algorithm edits or model reselection after final test evaluation."
+}

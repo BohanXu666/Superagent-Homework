@@ -1,0 +1,9 @@
+{
+  "timestamp": "2026-11-17T08:53:38.514988+00:00",
+  "stop_reason": "step_limit",
+  "candidate_ids": [
+    "cand_002",
+    "cand_000",
+    "cand_001"
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "selected_candidate": "cand_001",
+  "validation_score": 0.7536945812807881,
+  "task_spec": {
+    "task_description": "Predict whether an individual accepts an offered coupon from categorical personal and contextual attributes. Label 1 means acceptance, 0 means decline.",
+    "problem_type": "classification",
+    "modality": "tabular",
+    "class_labels": [
+      0,
+      1
+    ],
+    "metric": {
+      "name": "accuracy",
+      "direction": "maximize"
+    }
+  },
+  "source_hash": "bd4c9157e133dc8ab2a9f5f5acc9600c183caf4e57cb0fc4ca6fe2bbc2877214",
+  "solution_hash": "fda5e38cdabff2d8cd6d65105a8fd5809be3879061a212afdb386380bf3d55d0",
+  "seed": 42,
+  "model_hash": "687485881815120f331245851edac70d81261707e645646209451fd225a85da1"
+}

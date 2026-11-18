@@ -1,0 +1,16 @@
+budget_rmb: 20.0
+candidate_timeout_seconds: 180
+model: DeepSeek-V4-Pro
+max_output_tokens: 8192
+max_steps: 5
+initial_drafts: 2
+shortlist_size: 3
+max_debug_depth: 2
+patience: 5
+search_fraction: 0.2
+seed: 42
+strategy: evidence
+api_timeout_seconds: 180
+reasoning_effort: low
+call_deadline_seconds: 600
+pricing_file: configs/model_prices.yaml

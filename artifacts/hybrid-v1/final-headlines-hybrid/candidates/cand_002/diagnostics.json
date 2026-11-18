@@ -1,0 +1,111 @@
+{
+  "error_count": 505,
+  "sample_count": 1661,
+  "confusion_matrix": [
+    [
+      558,
+      268
+    ],
+    [
+      237,
+      598
+    ]
+  ],
+  "per_class": {
+    "0": {
+      "precision": 0.7018867924528301,
+      "recall": 0.6755447941888619,
+      "f1-score": 0.688463911165947,
+      "support": 826.0
+    },
+    "1": {
+      "precision": 0.6905311778290993,
+      "recall": 0.7161676646706587,
+      "f1-score": 0.7031158142269254,
+      "support": 835.0
+    },
+    "accuracy": 0.6959662853702588,
+    "macro avg": {
+      "precision": 0.6962089851409647,
+      "recall": 0.6958562294297603,
+      "f1-score": 0.6957898626964362,
+      "support": 1661.0
+    },
+    "weighted avg": {
+      "precision": 0.6961782203812978,
+      "recall": 0.6959662853702588,
+      "f1-score": 0.6958295577980463,
+      "support": 1661.0
+    }
+  },
+  "slices": {
+    "no_missing": {
+      "n": 1661,
+      "error_rate": 0.3040337146297411
+    },
+    "short_text": {
+      "n": 845,
+      "error_rate": 0.31005917159763313
+    },
+    "long_text": {
+      "n": 816,
+      "error_rate": 0.2977941176470588
+    }
+  },
+  "examples": [
+    {
+      "row": 2,
+      "truth": 0,
+      "prediction": 1,
+      "features": {
+        "headline_A": "This Video Makes Me Remember Exactly Why I Went To School",
+        "headline_B": "Most People Look At Him And Think He's A Football Player – Except For The Kids Who Know Better"
+      }
+    },
+    {
+      "row": 8,
+      "truth": 0,
+      "prediction": 1,
+      "features": {
+        "headline_A": "They're Taking Beautiful, Thrilling, Emotional Moments From Us And We Have No Idea Who They Are",
+        "headline_B": "I'm Not A Conspiracy Theorist But Learning About Movie Ratings Has Me Reaching For The Tin Foil"
+      }
+    },
+    {
+      "row": 10,
+      "truth": 1,
+      "prediction": 0,
+      "features": {
+        "headline_A": "Folks in this city survive on contaminated water. He calls the city home and is trying to help.",
+        "headline_B": "Folks in this city survive on $3 per day. He calls the city home and is trying to help."
+      }
+    },
+    {
+      "row": 15,
+      "truth": 0,
+      "prediction": 1,
+      "features": {
+        "headline_A": "Why Was This Second-Year Med Student Deprived Of 1,138 Rights Most Americans Have?",
+        "headline_B": "Do You Know What’s Being Largely Overlooked In The Marriage Equality Debate?"
+      }
+    },
+    {
+      "row": 19,
+      "truth": 1,
+      "prediction": 0,
+      "features": {
+        "headline_A": "4 Women Get The \"Cover Model\" Makeover Of Their Dreams… And Then Hate The Results",
+        "headline_B": "4 Ladies Get The \"Cover Model\" Makeover Of Their Dreams… And Then Hate The Results"
+      }
+    },
+    {
+      "row": 21,
+      "truth": 1,
+      "prediction": 0,
+      "features": {
+        "headline_A": "A Girl Was Kicked Off A Soccer Field For Her Hijab. So Her Team Scored One Against Intolerance.",
+        "headline_B": "This Is How One Girl's Soccer Team Red Flagged The Misguided Intolerance Of Their Ref"
+      }
+    }
+  ]
+}

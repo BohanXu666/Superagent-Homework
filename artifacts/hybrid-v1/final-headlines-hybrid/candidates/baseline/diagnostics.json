@@ -1,0 +1,111 @@
+{
+  "error_count": 640,
+  "sample_count": 1661,
+  "confusion_matrix": [
+    [
+      489,
+      337
+    ],
+    [
+      303,
+      532
+    ]
+  ],
+  "per_class": {
+    "0": {
+      "precision": 0.6174242424242424,
+      "recall": 0.5920096852300242,
+      "f1-score": 0.6044499381953028,
+      "support": 826.0
+    },
+    "1": {
+      "precision": 0.6121979286536249,
+      "recall": 0.637125748502994,
+      "f1-score": 0.6244131455399061,
+      "support": 835.0
+    },
+    "accuracy": 0.6146899458157736,
+    "macro avg": {
+      "precision": 0.6148110855389337,
+      "recall": 0.6145677168665091,
+      "f1-score": 0.6144315418676045,
+      "support": 1661.0
+    },
+    "weighted avg": {
+      "precision": 0.6147969263505123,
+      "recall": 0.6146899458157736,
+      "f1-score": 0.6144856264148956,
+      "support": 1661.0
+    }
+  },
+  "slices": {
+    "no_missing": {
+      "n": 1661,
+      "error_rate": 0.38531005418422637
+    },
+    "short_text": {
+      "n": 845,
+      "error_rate": 0.39763313609467454
+    },
+    "long_text": {
+      "n": 816,
+      "error_rate": 0.37254901960784315
+    }
+  },
+  "examples": [
+    {
+      "row": 2,
+      "truth": 0,
+      "prediction": 1,
+      "features": {
+        "headline_A": "This Video Makes Me Remember Exactly Why I Went To School",
+        "headline_B": "Most People Look At Him And Think He's A Football Player – Except For The Kids Who Know Better"
+      }
+    },
+    {
+      "row": 10,
+      "truth": 1,
+      "prediction": 0,
+      "features": {
+        "headline_A": "Folks in this city survive on contaminated water. He calls the city home and is trying to help.",
+        "headline_B": "Folks in this city survive on $3 per day. He calls the city home and is trying to help."
+      }
+    },
+    {
+      "row": 12,
+      "truth": 1,
+      "prediction": 0,
+      "features": {
+        "headline_A": "Family Shares Embarrassing Perm Photos To Help Autistic Son",
+        "headline_B": "Professor Mom Builds Time Machine To Help Autistic Son"
+      }
+    },
+    {
+      "row": 15,
+      "truth": 0,
+      "prediction": 1,
+      "features": {
+        "headline_A": "Why Was This Second-Year Med Student Deprived Of 1,138 Rights Most Americans Have?",
+        "headline_B": "Do You Know What’s Being Largely Overlooked In The Marriage Equality Debate?"
+      }
+    },
+    {
+      "row": 19,
+      "truth": 1,
+      "prediction": 0,
+      "features": {
+        "headline_A": "4 Women Get The \"Cover Model\" Makeover Of Their Dreams… And Then Hate The Results",
+        "headline_B": "4 Ladies Get The \"Cover Model\" Makeover Of Their Dreams… And Then Hate The Results"
+      }
+    },
+    {
+      "row": 24,
+      "truth": 1,
+      "prediction": 0,
+      "features": {
+        "headline_A": "If Another Country Did This To Us, We'd Freak, But Since It's Our Own Food Industry It's Okay. NOT.",
+        "headline_B": "What's The Difference Between Food And Tobacco Industries? You Might Wanna Watch Before You Answer."
+      }
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "course-superagent"
+version = "0.2.0"
+requires-python = ">=3.11"
+dependencies = ["numpy>=1.26", "pandas>=2.2", "scikit-learn>=1.5", "PyYAML>=6", "httpx>=0.27", "joblib>=1.3", "Pillow>=10", "threadpoolctl>=3"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+boost = ["catboost>=1.2"]
+
+[project.scripts]
+superagent = "superagent.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]

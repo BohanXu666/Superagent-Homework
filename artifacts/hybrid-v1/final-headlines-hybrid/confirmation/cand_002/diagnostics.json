@@ -1,0 +1,111 @@
+{
+  "error_count": 290,
+  "sample_count": 940,
+  "confusion_matrix": [
+    [
+      313,
+      146
+    ],
+    [
+      144,
+      337
+    ]
+  ],
+  "per_class": {
+    "0": {
+      "precision": 0.6849015317286652,
+      "recall": 0.681917211328976,
+      "f1-score": 0.6834061135371179,
+      "support": 459.0
+    },
+    "1": {
+      "precision": 0.6977225672877847,
+      "recall": 0.7006237006237006,
+      "f1-score": 0.6991701244813278,
+      "support": 481.0
+    },
+    "accuracy": 0.6914893617021277,
+    "macro avg": {
+      "precision": 0.691312049508225,
+      "recall": 0.6912704559763383,
+      "f1-score": 0.6912881190092228,
+      "support": 940.0
+    },
+    "weighted avg": {
+      "precision": 0.6914620829030658,
+      "recall": 0.6914893617021277,
+      "f1-score": 0.691472591477719,
+      "support": 940.0
+    }
+  },
+  "slices": {
+    "no_missing": {
+      "n": 940,
+      "error_rate": 0.30851063829787234
+    },
+    "short_text": {
+      "n": 486,
+      "error_rate": 0.30246913580246915
+    },
+    "long_text": {
+      "n": 454,
+      "error_rate": 0.31497797356828194
+    }
+  },
+  "examples": [
+    {
+      "row": 1,
+      "truth": 1,
+      "prediction": 0,
+      "features": {
+        "headline_A": "Nursing home residents are certain this tiny dog is from heaven. After seeing her in action I agree!",
+        "headline_B": "This adorable little teacup Poodle does more than just look cute. She brings joy to the elderly."
+      }
+    },
+    {
+      "row": 2,
+      "truth": 0,
+      "prediction": 1,
+      "features": {
+        "headline_A": "This Cat Is Your New Role Model",
+        "headline_B": "You Can Learn A Lot From A Cat. Especially A Cat Who Cares."
+      }
+    },
+    {
+      "row": 3,
+      "truth": 1,
+      "prediction": 0,
+      "features": {
+        "headline_A": "Small Business Owners Oppose Raising The Minimum Wage? Let's Ask This Small Business Owner!",
+        "headline_B": "‘The People Who Make Our Company Run … We Want To Keep These People.’"
+      }
+    },
+    {
+      "row": 5,
+      "truth": 0,
+      "prediction": 1,
+      "features": {
+        "headline_A": "Find Out Why 400 Volunteers From One Neighborhood All Made A Video For Their Local High Schoolers",
+        "headline_B": "Seems Like Any Other High School, Right? So What's The Major Thing Missing From These Pictures?"
+      }
+    },
+    {
+      "row": 6,
+      "truth": 1,
+      "prediction": 0,
+      "features": {
+        "headline_A": "Most Of The Things Congressman Schock Did Were Legal. So Why Is He In Hot Water?",
+        "headline_B": "The Not-So-Shocking Naked Truth About Congressman Schock And Every Other Member Of Congress"
+      }
+    },
+    {
+      "row": 9,
+      "truth": 1,
+      "prediction": 0,
+      "features": {
+        "headline_A": "It's Remarkable That We Have Been Around All This Time And Still Can't Shake The Habit",
+        "headline_B": "It's Remarkable That Humans Have Been Around All This Time And Still Can't Shake The Habit"
+      }
+    }
+  ]
+}

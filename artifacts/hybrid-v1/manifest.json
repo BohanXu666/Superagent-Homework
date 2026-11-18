@@ -1,0 +1,18 @@
+{
+  "source_hash": "bd4c9157e133dc8ab2a9f5f5acc9600c183caf4e57cb0fc4ca6fe2bbc2877214",
+  "runs": {
+    "final-coupon-hybrid": {
+      "original_local_run": "D:\\PPAIFinal\\Groupp-superagent\\runs\\experiments\\final-coupon-hybrid",
+      "model_bytes": 154854795,
+      "model_sha256": "687485881815120f331245851edac70d81261707e645646209451fd225a85da1",
+      "audit_path": "artifacts/hybrid-v1/final-coupon-hybrid"
+    },
+    "final-headlines-hybrid": {
+      "original_local_run": "D:\\PPAIFinal\\Groupp-superagent\\runs\\experiments\\final-headlines-hybrid",
+      "model_bytes": 2231331,
+      "model_sha256": "35a638282731eeafc699e99fc9bc89feb069ccfd7704c21f7313b789b53d6ae6",
+      "audit_path": "artifacts/hybrid-v1/final-headlines-hybrid"
+    }
+  },
+  "omitted": "Trained models, serialized data, raw streaming chunks, and redundant prediction arrays remain in the original local run directories. This is a source and audit release, not a ready-to-load trained model distribution."
+}

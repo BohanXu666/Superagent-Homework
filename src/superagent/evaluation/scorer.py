@@ -43,6 +43,10 @@ def score_predictions(y_true, output, metric_spec, class_labels, split: str = "v
         scores = np.asarray(output.probabilities, dtype=float)
         if scores.shape != (len(truth), len(classes)):
             raise ValueError("Probability matrix must have shape (samples, classes).")
+        if not np.isfinite(scores).all() or (scores < 0).any() or (scores > 1).any():
+            raise ValueError("Probabilities must be finite and within [0, 1].")
+        if not np.allclose(scores.sum(axis=1), 1.0, atol=1e-5):
+            raise ValueError("Each probability row must sum to one.")
     if prediction_type == "probabilities" and scores is None:
         raise ValueError(f"Metric {name!r} requires probabilities.")
     if name == "accuracy":

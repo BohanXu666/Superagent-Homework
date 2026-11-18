@@ -1,0 +1,9 @@
+{
+  "timestamp": "2026-11-17T09:00:07.876204+00:00",
+  "phase": "final_test",
+  "metric": "accuracy",
+  "score": 0.7721718565234529,
+  "samples": 2537,
+  "selected_candidate": "cand_001",
+  "source_hash": "bd4c9157e133dc8ab2a9f5f5acc9600c183caf4e57cb0fc4ca6fe2bbc2877214"
+}

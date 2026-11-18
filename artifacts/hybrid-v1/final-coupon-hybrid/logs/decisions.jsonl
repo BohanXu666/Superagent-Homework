@@ -1,0 +1,6 @@
+{"timestamp": "2026-11-17T08:36:50.392473+00:00", "phase": "search", "action": "draft", "parent": null, "candidate_id": "cand_000"}
+{"timestamp": "2026-11-17T08:37:49.851580+00:00", "phase": "search", "action": "draft", "parent": null, "candidate_id": "cand_001"}
+{"timestamp": "2026-11-17T08:38:14.162146+00:00", "phase": "search", "action": "improve", "parent": "cand_000", "candidate_id": "cand_002"}
+{"timestamp": "2026-11-17T08:44:45.723385+00:00", "phase": "search", "action": "improve", "parent": "cand_001", "candidate_id": "cand_003"}
+{"timestamp": "2026-11-17T08:49:57.050978+00:00", "phase": "search", "action": "improve", "parent": "cand_000", "candidate_id": "cand_004"}
+{"timestamp": "2026-11-17T08:54:15.384993+00:00", "phase": "final_selection", "status": "success", "backend": "live_llm", "autonomous_run_complete": true, "selected_candidate": "cand_001", "validation_score": 0.7536945812807881, "metric": {"name": "accuracy", "direction": "maximize"}, "stop_reason": "step_limit", "experiments": 6, "successful_experiments": 4, "model_calls": 5, "accounted_rmb": 0.117595, "billing_resolved": true, "source_hash": "bd4c9157e133dc8ab2a9f5f5acc9600c183caf4e57cb0fc4ca6fe2bbc2877214", "test_evaluated": false}

@@ -1,0 +1,984 @@
+[
+  {
+    "id": "baseline",
+    "parent": null,
+    "action": "fallback",
+    "hypothesis": "A generic linear pipeline provides a valid recoverable reference.",
+    "change_summary": "Establish generic fallback",
+    "family": "linear",
+    "code": "from superagent.models import make_baseline\ndef fit(X_train, y_train, task_spec, seed):\n    model = make_baseline('linear', seed=seed, **{})\n    return model.fit(X_train, y_train)\n",
+    "score": 0.6742610837438424,
+    "status": "success",
+    "runtime_seconds": 2.938,
+    "debug_depth": 0,
+    "diagnostics": {
+      "error_count": 529,
+      "sample_count": 1624,
+      "confusion_matrix": [
+        [
+          394,
+          307
+        ],
+        [
+          222,
+          701
+        ]
+      ],
+      "per_class": {
+        "0": {
+          "precision": 0.6396103896103896,
+          "recall": 0.5620542082738944,
+          "f1-score": 0.59832953682612,
+          "support": 701.0
+        },
+        "1": {
+          "precision": 0.6954365079365079,
+          "recall": 0.7594799566630552,
+          "f1-score": 0.7260486794407043,
+          "support": 923.0
+        },
+        "accuracy": 0.6742610837438424,
+        "macro avg": {
+          "precision": 0.6675234487734487,
+          "recall": 0.6607670824684748,
+          "f1-score": 0.6621891081334121,
+          "support": 1624.0
+        },
+        "weighted avg": {
+          "precision": 0.6713391502107634,
+          "recall": 0.6742610837438424,
+          "f1-score": 0.6709186800732021,
+          "support": 1624.0
+        }
+      },
+      "slices": {
+        "has_missing": {
+          "n": 74,
+          "error_rate": 0.36486486486486486
+        },
+        "no_missing": {
+          "n": 1550,
+          "error_rate": 0.32387096774193547
+        }
+      },
+      "examples": [
+        {
+          "row": 0,
+          "truth": 0,
+          "prediction": 1,
+          "features": {
+            "temperature": "80",
+            "time": "2PM",
+            "coupon": "Coffee House",
+            "expiration": "1d",
+            "gender": "Male",
+            "age": "36",
+            "maritalStatus": "Married partner",
+            "has_children": "0",
+            "education": "Associates degree",
+            "occupation": "Protective Service",
+            "income": "$100000 or More",
+            "Bar": "4~8",
+            "CoffeeHouse": "never",
+            "CarryAway": "4~8",
+            "RestaurantLessThan20": "4~8",
+            "Restaurant20To50": "1~3",
+            "toCoupon_GEQ5min": "1",
+            "toCoupon_GEQ15min": "1",
+            "toCoupon_GEQ25min": "0",
+            "direction_same": "0",
+            "direction_opp": "1"
+          }
+        },
+        {
+          "row": 3,
+          "truth": 0,
+          "prediction": 1,
+          "features": {
+            "temperature": "80",
+            "time": "7AM",
+            "coupon": "Carry out & Take away",
+            "expiration": "1d",
+            "gender": "Male",
+            "age": "31",
+            "maritalStatus": "Single",
+            "has_children": "0",
+            "education": "High School Graduate",
+            "occupation": "Unemployed",
+            "income": "$12500 - $24999",
+            "Bar": "never",
+            "CoffeeHouse": "never",
+            "CarryAway": "1~3",
+            "RestaurantLessThan20": "1~3",
+            "Restaurant20To50": "1~3",
+            "toCoupon_GEQ5min": "1",
+            "toCoupon_GEQ15min": "1",
+            "toCoupon_GEQ25min": "1",
+            "direction_same": "0",
+            "direction_opp": "1"
+          }
+        },
+        {
+          "row": 4,
+          "truth": 0,
+          "prediction": 1,
+          "features": {
+            "temperature": "55",
+            "time": "2PM",
+            "coupon": "Restaurant(<20)",
+            "expiration": "2h",
+            "gender": "Male",
+            "age": "26",
+            "maritalStatus": "Unmarried partner",
+            "has_children": "0",
+            "education": "Bachelors degree",
+            "occupation": "Sales & Related",
+            "income": "$75000 - $87499",
+            "Bar": "never",
+            "CoffeeHouse": "never",
+            "CarryAway": "1~3",
+            "RestaurantLessThan20": "4~8",
+            "Restaurant20To50": "1~3",
+            "toCoupon_GEQ5min": "1",
+            "toCoupon_GEQ15min": "1",
+            "toCoupon_GEQ25min": "0",
+            "direction_same": "0",
+            "direction_opp": "1"
+          }
+        },
+        {
+          "row": 6,
+          "truth": 0,
+          "prediction": 1,
+          "features": {
+            "temperature": "30",
+            "time": "10PM",
+            "coupon": "Carry out & Take away",
+            "expiration": "1d",
+            "gender": "Female",
+            "age": "21",
+            "maritalStatus": "Married partner",
+            "has_children": "1",
+            "education": "Some college - no degree",
+            "occupation": "Student",
+            "income": "$12500 - $24999",
+            "Bar": "1~3",
+            "CoffeeHouse": "1~3",
+            "CarryAway": "4~8",
+            "RestaurantLessThan20": "4~8",
+            "Restaurant20To50": "never",
+            "toCoupon_GEQ5min": "1",
+            "toCoupon_GEQ15min": "1",
+            "toCoupon_GEQ25min": "0",
+            "direction_same": "0",
+            "direction_opp": "1"
+          }
+        },
+        {
+          "row": 11,
+          "truth": 0,
+          "prediction": 1,
+          "features": {
+            "temperature": "80",
+            "time": "2PM",
+            "coupon": "Coffee House",
+            "expiration": "1d",
+            "gender": "Male",
+            "age": "21",
+            "maritalStatus": "Single",
+            "has_children": "0",
+            "education": "Bachelors degree",
+            "occupation": "Sales & Related",
+            "income": "$12500 - $24999",
+            "Bar": "1~3",
+            "CoffeeHouse": "less1",
+            "CarryAway": "1~3",
+            "RestaurantLessThan20": "1~3",
+            "Restaurant20To50": "less1",
+            "toCoupon_GEQ5min": "1",
+            "toCoupon_GEQ15min": "0",
+            "toCoupon_GEQ25min": "0",
+            "direction_same": "0",
+            "direction_opp": "1"
+          }
+        },
+        {
+          "row": 13,
+          "truth": 0,
+          "prediction": 1,
+          "features": {
+            "temperature": "80",
+            "time": "7AM",
+            "coupon": "Restaurant(20-50)",
+            "expiration": "1d",
+            "gender": "Male",
+            "age": "46",
+            "maritalStatus": "Married partner",
+            "has_children": "1",
+            "education": "Graduate degree (Masters or Doctorate)",
+            "occupation": "Management",
+            "income": "$87500 - $99999",
+            "Bar": "less1",
+            "CoffeeHouse": "1~3",
+            "CarryAway": "1~3",
+            "RestaurantLessThan20": "less1",
+            "Restaurant20To50": "1~3",
+            "toCoupon_GEQ5min": "1",
+            "toCoupon_GEQ15min": "1",
+            "toCoupon_GEQ25min": "0",
+            "direction_same": "0",
+            "direction_opp": "1"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "id": "cand_000",
+    "parent": null,
+    "action": "draft",
+    "hypothesis": "Native categorical gradient boosting will capture interactions among coupon, time, and personal attributes better than a linear model and improve accuracy.",
+    "change_summary": "Switch from linear logistic regression to CatBoost with native categorical handling.",
+    "family": "catboost",
+    "parameters": {
+      "iterations": 600,
+      "depth": 6,
+      "learning_rate": 0.05,
+      "l2_leaf_reg": 3
+    },
+    "code": "from superagent.models import make_baseline\ndef fit(X_train, y_train, task_spec, seed):\n    model = make_baseline('catboost', seed=seed, **{'iterations': 600, 'depth': 6, 'learning_rate': 0.05, 'l2_leaf_reg': 3})\n    return model.fit(X_train, y_train)\n",
+    "proposal_mode": "portfolio",
+    "score": 0.7450738916256158,
+    "status": "success",
+    "runtime_seconds": 55.047,
+    "debug_depth": 0,
+    "diagnostics": {
+      "error_count": 414,
+      "sample_count": 1624,
+      "confusion_matrix": [
+        [
+          457,
+          244
+        ],
+        [
+          170,
+          753
+        ]
+      ],
+      "per_class": {
+        "0": {
+          "precision": 0.7288676236044657,
+          "recall": 0.651925820256776,
+          "f1-score": 0.6882530120481928,
+          "support": 701.0
+        },
+        "1": {
+          "precision": 0.7552657973921765,
+          "recall": 0.8158179848320694,
+          "f1-score": 0.784375,
+          "support": 923.0
+        },
+        "accuracy": 0.7450738916256158,
+        "macro avg": {
+          "precision": 0.7420667104983211,
+          "recall": 0.7338719025444227,
+          "f1-score": 0.7363140060240965,
+          "support": 1624.0
+        },
+        "weighted avg": {
+          "precision": 0.7438710191746978,
+          "recall": 0.7450738916256158,
+          "f1-score": 0.742883920225236,
+          "support": 1624.0
+        }
+      },
+      "slices": {
+        "has_missing": {
+          "n": 74,
+          "error_rate": 0.3108108108108108
+        },
+        "no_missing": {
+          "n": 1550,
+          "error_rate": 0.25225806451612903
+        }
+      },
+      "examples": [
+        {
+          "row": 0,
+          "truth": 0,
+          "prediction": 1,
+          "features": {
+            "temperature": "80",
+            "time": "2PM",
+            "coupon": "Coffee House",
+            "expiration": "1d",
+            "gender": "Male",
+            "age": "36",
+            "maritalStatus": "Married partner",
+            "has_children": "0",
+            "education": "Associates degree",
+            "occupation": "Protective Service",
+            "income": "$100000 or More",
+            "Bar": "4~8",
+            "CoffeeHouse": "never",
+            "CarryAway": "4~8",
+            "RestaurantLessThan20": "4~8",
+            "Restaurant20To50": "1~3",
+            "toCoupon_GEQ5min": "1",
+            "toCoupon_GEQ15min": "1",
+            "toCoupon_GEQ25min": "0",
+            "direction_same": "0",
+            "direction_opp": "1"
+          }
+        },
+        {
+          "row": 3,
+          "truth": 0,
+          "prediction": 1,
+          "features": {
+            "temperature": "80",
+            "time": "7AM",
+            "coupon": "Carry out & Take away",
+            "expiration": "1d",
+            "gender": "Male",
+            "age": "31",
+            "maritalStatus": "Single",
+            "has_children": "0",
+            "education": "High School Graduate",
+            "occupation": "Unemployed",
+            "income": "$12500 - $24999",
+            "Bar": "never",
+            "CoffeeHouse": "never",
+            "CarryAway": "1~3",
+            "RestaurantLessThan20": "1~3",
+            "Restaurant20To50": "1~3",
+            "toCoupon_GEQ5min": "1",
+            "toCoupon_GEQ15min": "1",
+            "toCoupon_GEQ25min": "1",
+            "direction_same": "0",
+            "direction_opp": "1"
+          }
+        },
+        {
+          "row": 4,
+          "truth": 0,
+          "prediction": 1,
+          "features": {
+            "temperature": "55",
+            "time": "2PM",
+            "coupon": "Restaurant(<20)",
+            "expiration": "2h",
+            "gender": "Male",
+            "age": "26",
+            "maritalStatus": "Unmarried partner",
+            "has_children": "0",
+            "education": "Bachelors degree",
+            "occupation": "Sales & Related",
+            "income": "$75000 - $87499",
+            "Bar": "never",
+            "CoffeeHouse": "never",
+            "CarryAway": "1~3",
+            "RestaurantLessThan20": "4~8",
+            "Restaurant20To50": "1~3",
+            "toCoupon_GEQ5min": "1",
+            "toCoupon_GEQ15min": "1",
+            "toCoupon_GEQ25min": "0",
+            "direction_same": "0",
+            "direction_opp": "1"
+          }
+        },
+        {
+          "row": 6,
+          "truth": 0,
+          "prediction": 1,
+          "features": {
+            "temperature": "30",
+            "time": "10PM",
+            "coupon": "Carry out & Take away",
+            "expiration": "1d",
+            "gender": "Female",
+            "age": "21",
+            "maritalStatus": "Married partner",
+            "has_children": "1",
+            "education": "Some college - no degree",
+            "occupation": "Student",
+            "income": "$12500 - $24999",
+            "Bar": "1~3",
+            "CoffeeHouse": "1~3",
+            "CarryAway": "4~8",
+            "RestaurantLessThan20": "4~8",
+            "Restaurant20To50": "never",
+            "toCoupon_GEQ5min": "1",
+            "toCoupon_GEQ15min": "1",
+            "toCoupon_GEQ25min": "0",
+            "direction_same": "0",
+            "direction_opp": "1"
+          }
+        },
+        {
+          "row": 11,
+          "truth": 0,
+          "prediction": 1,
+          "features": {
+            "temperature": "80",
+            "time": "2PM",
+            "coupon": "Coffee House",
+            "expiration": "1d",
+            "gender": "Male",
+            "age": "21",
+            "maritalStatus": "Single",
+            "has_children": "0",
+            "education": "Bachelors degree",
+            "occupation": "Sales & Related",
+            "income": "$12500 - $24999",
+            "Bar": "1~3",
+            "CoffeeHouse": "less1",
+            "CarryAway": "1~3",
+            "RestaurantLessThan20": "1~3",
+            "Restaurant20To50": "less1",
+            "toCoupon_GEQ5min": "1",
+            "toCoupon_GEQ15min": "0",
+            "toCoupon_GEQ25min": "0",
+            "direction_same": "0",
+            "direction_opp": "1"
+          }
+        },
+        {
+          "row": 13,
+          "truth": 0,
+          "prediction": 1,
+          "features": {
+            "temperature": "80",
+            "time": "7AM",
+            "coupon": "Restaurant(20-50)",
+            "expiration": "1d",
+            "gender": "Male",
+            "age": "46",
+            "maritalStatus": "Married partner",
+            "has_children": "1",
+            "education": "Graduate degree (Masters or Doctorate)",
+            "occupation": "Management",
+            "income": "$87500 - $99999",
+            "Bar": "less1",
+            "CoffeeHouse": "1~3",
+            "CarryAway": "1~3",
+            "RestaurantLessThan20": "less1",
+            "Restaurant20To50": "1~3",
+            "toCoupon_GEQ5min": "1",
+            "toCoupon_GEQ15min": "1",
+            "toCoupon_GEQ25min": "0",
+            "direction_same": "0",
+            "direction_opp": "1"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "id": "cand_001",
+    "parent": null,
+    "action": "draft",
+    "hypothesis": "An extra-trees ensemble with learned preprocessing will capture nonlinear interactions among categorical attributes and missing-value patterns, improving accuracy over the linear baseline and complementing the catboost result.",
+    "change_summary": "Switch family from catboost to extra_trees with 500 trees and limited leaf size.",
+    "family": "extra_trees",
+    "parameters": {
+      "n_estimators": 500,
+      "min_samples_leaf": 2,
+      "max_depth": 20
+    },
+    "code": "from superagent.models import make_baseline\ndef fit(X_train, y_train, task_spec, seed):\n    model = make_baseline('extra_trees', seed=seed, **{'n_estimators': 500, 'min_samples_leaf': 2, 'max_depth': 20})\n    return model.fit(X_train, y_train)\n",
+    "proposal_mode": "portfolio",
+    "score": 0.7444581280788177,
+    "status": "success",
+    "runtime_seconds": 10.688,
+    "debug_depth": 0,
+    "diagnostics": {
+      "error_count": 415,
+      "sample_count": 1624,
+      "confusion_matrix": [
+        [
+          456,
+          245
+        ],
+        [
+          170,
+          753
+        ]
+      ],
+      "per_class": {
+        "0": {
+          "precision": 0.7284345047923323,
+          "recall": 0.6504992867332382,
+          "f1-score": 0.6872645064054258,
+          "support": 701.0
+        },
+        "1": {
+          "precision": 0.7545090180360722,
+          "recall": 0.8158179848320694,
+          "f1-score": 0.7839666840187403,
+          "support": 923.0
+        },
+        "accuracy": 0.7444581280788177,
+        "macro avg": {
+          "precision": 0.7414717614142022,
+          "recall": 0.7331586357826538,
+          "f1-score": 0.7356155952120831,
+          "support": 1624.0
+        },
+        "weighted avg": {
+          "precision": 0.7432539479721179,
+          "recall": 0.7444581280788177,
+          "f1-score": 0.7422251652336829,
+          "support": 1624.0
+        }
+      },
+      "slices": {
+        "has_missing": {
+          "n": 74,
+          "error_rate": 0.35135135135135137
+        },
+        "no_missing": {
+          "n": 1550,
+          "error_rate": 0.2509677419354839
+        }
+      },
+      "examples": [
+        {
+          "row": 0,
+          "truth": 0,
+          "prediction": 1,
+          "features": {
+            "temperature": "80",
+            "time": "2PM",
+            "coupon": "Coffee House",
+            "expiration": "1d",
+            "gender": "Male",
+            "age": "36",
+            "maritalStatus": "Married partner",
+            "has_children": "0",
+            "education": "Associates degree",
+            "occupation": "Protective Service",
+            "income": "$100000 or More",
+            "Bar": "4~8",
+            "CoffeeHouse": "never",
+            "CarryAway": "4~8",
+            "RestaurantLessThan20": "4~8",
+            "Restaurant20To50": "1~3",
+            "toCoupon_GEQ5min": "1",
+            "toCoupon_GEQ15min": "1",
+            "toCoupon_GEQ25min": "0",
+            "direction_same": "0",
+            "direction_opp": "1"
+          }
+        },
+        {
+          "row": 3,
+          "truth": 0,
+          "prediction": 1,
+          "features": {
+            "temperature": "80",
+            "time": "7AM",
+            "coupon": "Carry out & Take away",
+            "expiration": "1d",
+            "gender": "Male",
+            "age": "31",
+            "maritalStatus": "Single",
+            "has_children": "0",
+            "education": "High School Graduate",
+            "occupation": "Unemployed",
+            "income": "$12500 - $24999",
+            "Bar": "never",
+            "CoffeeHouse": "never",
+            "CarryAway": "1~3",
+            "RestaurantLessThan20": "1~3",
+            "Restaurant20To50": "1~3",
+            "toCoupon_GEQ5min": "1",
+            "toCoupon_GEQ15min": "1",
+            "toCoupon_GEQ25min": "1",
+            "direction_same": "0",
+            "direction_opp": "1"
+          }
+        },
+        {
+          "row": 4,
+          "truth": 0,
+          "prediction": 1,
+          "features": {
+            "temperature": "55",
+            "time": "2PM",
+            "coupon": "Restaurant(<20)",
+            "expiration": "2h",
+            "gender": "Male",
+            "age": "26",
+            "maritalStatus": "Unmarried partner",
+            "has_children": "0",
+            "education": "Bachelors degree",
+            "occupation": "Sales & Related",
+            "income": "$75000 - $87499",
+            "Bar": "never",
+            "CoffeeHouse": "never",
+            "CarryAway": "1~3",
+            "RestaurantLessThan20": "4~8",
+            "Restaurant20To50": "1~3",
+            "toCoupon_GEQ5min": "1",
+            "toCoupon_GEQ15min": "1",
+            "toCoupon_GEQ25min": "0",
+            "direction_same": "0",
+            "direction_opp": "1"
+          }
+        },
+        {
+          "row": 6,
+          "truth": 0,
+          "prediction": 1,
+          "features": {
+            "temperature": "30",
+            "time": "10PM",
+            "coupon": "Carry out & Take away",
+            "expiration": "1d",
+            "gender": "Female",
+            "age": "21",
+            "maritalStatus": "Married partner",
+            "has_children": "1",
+            "education": "Some college - no degree",
+            "occupation": "Student",
+            "income": "$12500 - $24999",
+            "Bar": "1~3",
+            "CoffeeHouse": "1~3",
+            "CarryAway": "4~8",
+            "RestaurantLessThan20": "4~8",
+            "Restaurant20To50": "never",
+            "toCoupon_GEQ5min": "1",
+            "toCoupon_GEQ15min": "1",
+            "toCoupon_GEQ25min": "0",
+            "direction_same": "0",
+            "direction_opp": "1"
+          }
+        },
+        {
+          "row": 20,
+          "truth": 0,
+          "prediction": 1,
+          "features": {
+            "temperature": "55",
+            "time": "7AM",
+            "coupon": "Carry out & Take away",
+            "expiration": "2h",
+            "gender": "Male",
+            "age": "26",
+            "maritalStatus": "Married partner",
+            "has_children": "1",
+            "education": "Bachelors degree",
+            "occupation": "Computer & Mathematical",
+            "income": "$50000 - $62499",
+            "Bar": "never",
+            "CoffeeHouse": "1~3",
+            "CarryAway": "1~3",
+            "RestaurantLessThan20": "1~3",
+            "Restaurant20To50": "1~3",
+            "toCoupon_GEQ5min": "1",
+            "toCoupon_GEQ15min": "1",
+            "toCoupon_GEQ25min": "0",
+            "direction_same": "1",
+            "direction_opp": "0"
+          }
+        },
+        {
+          "row": 21,
+          "truth": 1,
+          "prediction": 0,
+          "features": {
+            "temperature": "80",
+            "time": "10AM",
+            "coupon": "Coffee House",
+            "expiration": "2h",
+            "gender": "Female",
+            "age": "21",
+            "maritalStatus": "Single",
+            "has_children": "0",
+            "education": "Some college - no degree",
+            "occupation": "Student",
+            "income": "$50000 - $62499",
+            "Bar": "never",
+            "CoffeeHouse": "never",
+            "CarryAway": "never",
+            "RestaurantLessThan20": "gt8",
+            "Restaurant20To50": "less1",
+            "toCoupon_GEQ5min": "1",
+            "toCoupon_GEQ15min": "1",
+            "toCoupon_GEQ25min": "0",
+            "direction_same": "0",
+            "direction_opp": "1"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "id": "cand_002",
+    "action": "improve",
+    "parent": "cand_000",
+    "family": "invalid_proposal",
+    "hypothesis": "",
+    "status": "error",
+    "score": null,
+    "runtime_seconds": 0,
+    "error": "ValueError: Model response truncated; charged usage preserved",
+    "repairable": false,
+    "proposal_mode": "code"
+  },
+  {
+    "id": "cand_003",
+    "action": "improve",
+    "parent": "cand_001",
+    "family": "invalid_proposal",
+    "hypothesis": "",
+    "status": "error",
+    "score": null,
+    "runtime_seconds": 0,
+    "error": "ValueError: Empty model content, possibly reasoning exhausted the output cap",
+    "repairable": false,
+    "proposal_mode": "code"
+  },
+  {
+    "id": "cand_004",
+    "parent": "cand_000",
+    "action": "improve",
+    "hypothesis": "Increasing L2 leaf regularization will smooth categorical split leaf values, reducing overfit on majority-class and missing-value patterns and improving class 0 recall without lowering overall accuracy.",
+    "change_summary": "Increase catboost l2_leaf_reg from 3 to 8 while keeping all other parameters fixed.",
+    "family": "catboost",
+    "parameters": {
+      "iterations": 600,
+      "depth": 6,
+      "learning_rate": 0.05,
+      "l2_leaf_reg": 8
+    },
+    "code": "from superagent.models import make_baseline\ndef fit(X_train, y_train, task_spec, seed):\n    model = make_baseline('catboost', seed=seed, **{'iterations': 600, 'depth': 6, 'learning_rate': 0.05, 'l2_leaf_reg': 8})\n    return model.fit(X_train, y_train)\n",
+    "proposal_mode": "portfolio",
+    "score": 0.7432266009852216,
+    "status": "success",
+    "runtime_seconds": 57.515,
+    "debug_depth": 0,
+    "diagnostics": {
+      "error_count": 417,
+      "sample_count": 1624,
+      "confusion_matrix": [
+        [
+          463,
+          238
+        ],
+        [
+          179,
+          744
+        ]
+      ],
+      "per_class": {
+        "0": {
+          "precision": 0.721183800623053,
+          "recall": 0.6604850213980028,
+          "f1-score": 0.6895011169024572,
+          "support": 701.0
+        },
+        "1": {
+          "precision": 0.7576374745417516,
+          "recall": 0.8060671722643553,
+          "f1-score": 0.7811023622047244,
+          "support": 923.0
+        },
+        "accuracy": 0.7432266009852216,
+        "macro avg": {
+          "precision": 0.7394106375824023,
+          "recall": 0.7332760968311791,
+          "f1-score": 0.7353017395535908,
+          "support": 1624.0
+        },
+        "weighted avg": {
+          "precision": 0.7419022372160079,
+          "recall": 0.7432266009852216,
+          "f1-score": 0.7415626621081177,
+          "support": 1624.0
+        }
+      },
+      "slices": {
+        "has_missing": {
+          "n": 74,
+          "error_rate": 0.33783783783783783
+        },
+        "no_missing": {
+          "n": 1550,
+          "error_rate": 0.25290322580645164
+        }
+      },
+      "examples": [
+        {
+          "row": 0,
+          "truth": 0,
+          "prediction": 1,
+          "features": {
+            "temperature": "80",
+            "time": "2PM",
+            "coupon": "Coffee House",
+            "expiration": "1d",
+            "gender": "Male",
+            "age": "36",
+            "maritalStatus": "Married partner",
+            "has_children": "0",
+            "education": "Associates degree",
+            "occupation": "Protective Service",
+            "income": "$100000 or More",
+            "Bar": "4~8",
+            "CoffeeHouse": "never",
+            "CarryAway": "4~8",
+            "RestaurantLessThan20": "4~8",
+            "Restaurant20To50": "1~3",
+            "toCoupon_GEQ5min": "1",
+            "toCoupon_GEQ15min": "1",
+            "toCoupon_GEQ25min": "0",
+            "direction_same": "0",
+            "direction_opp": "1"
+          }
+        },
+        {
+          "row": 3,
+          "truth": 0,
+          "prediction": 1,
+          "features": {
+            "temperature": "80",
+            "time": "7AM",
+            "coupon": "Carry out & Take away",
+            "expiration": "1d",
+            "gender": "Male",
+            "age": "31",
+            "maritalStatus": "Single",
+            "has_children": "0",
+            "education": "High School Graduate",
+            "occupation": "Unemployed",
+            "income": "$12500 - $24999",
+            "Bar": "never",
+            "CoffeeHouse": "never",
+            "CarryAway": "1~3",
+            "RestaurantLessThan20": "1~3",
+            "Restaurant20To50": "1~3",
+            "toCoupon_GEQ5min": "1",
+            "toCoupon_GEQ15min": "1",
+            "toCoupon_GEQ25min": "1",
+            "direction_same": "0",
+            "direction_opp": "1"
+          }
+        },
+        {
+          "row": 4,
+          "truth": 0,
+          "prediction": 1,
+          "features": {
+            "temperature": "55",
+            "time": "2PM",
+            "coupon": "Restaurant(<20)",
+            "expiration": "2h",
+            "gender": "Male",
+            "age": "26",
+            "maritalStatus": "Unmarried partner",
+            "has_children": "0",
+            "education": "Bachelors degree",
+            "occupation": "Sales & Related",
+            "income": "$75000 - $87499",
+            "Bar": "never",
+            "CoffeeHouse": "never",
+            "CarryAway": "1~3",
+            "RestaurantLessThan20": "4~8",
+            "Restaurant20To50": "1~3",
+            "toCoupon_GEQ5min": "1",
+            "toCoupon_GEQ15min": "1",
+            "toCoupon_GEQ25min": "0",
+            "direction_same": "0",
+            "direction_opp": "1"
+          }
+        },
+        {
+          "row": 6,
+          "truth": 0,
+          "prediction": 1,
+          "features": {
+            "temperature": "30",
+            "time": "10PM",
+            "coupon": "Carry out & Take away",
+            "expiration": "1d",
+            "gender": "Female",
+            "age": "21",
+            "maritalStatus": "Married partner",
+            "has_children": "1",
+            "education": "Some college - no degree",
+            "occupation": "Student",
+            "income": "$12500 - $24999",
+            "Bar": "1~3",
+            "CoffeeHouse": "1~3",
+            "CarryAway": "4~8",
+            "RestaurantLessThan20": "4~8",
+            "Restaurant20To50": "never",
+            "toCoupon_GEQ5min": "1",
+            "toCoupon_GEQ15min": "1",
+            "toCoupon_GEQ25min": "0",
+            "direction_same": "0",
+            "direction_opp": "1"
+          }
+        },
+        {
+          "row": 11,
+          "truth": 0,
+          "prediction": 1,
+          "features": {
+            "temperature": "80",
+            "time": "2PM",
+            "coupon": "Coffee House",
+            "expiration": "1d",
+            "gender": "Male",
+            "age": "21",
+            "maritalStatus": "Single",
+            "has_children": "0",
+            "education": "Bachelors degree",
+            "occupation": "Sales & Related",
+            "income": "$12500 - $24999",
+            "Bar": "1~3",
+            "CoffeeHouse": "less1",
+            "CarryAway": "1~3",
+            "RestaurantLessThan20": "1~3",
+            "Restaurant20To50": "less1",
+            "toCoupon_GEQ5min": "1",
+            "toCoupon_GEQ15min": "0",
+            "toCoupon_GEQ25min": "0",
+            "direction_same": "0",
+            "direction_opp": "1"
+          }
+        },
+        {
+          "row": 13,
+          "truth": 0,
+          "prediction": 1,
+          "features": {
+            "temperature": "80",
+            "time": "7AM",
+            "coupon": "Restaurant(20-50)",
+            "expiration": "1d",
+            "gender": "Male",
+            "age": "46",
+            "maritalStatus": "Married partner",
+            "has_children": "1",
+            "education": "Graduate degree (Masters or Doctorate)",
+            "occupation": "Management",
+            "income": "$87500 - $99999",
+            "Bar": "less1",
+            "CoffeeHouse": "1~3",
+            "CarryAway": "1~3",
+            "RestaurantLessThan20": "less1",
+            "Restaurant20To50": "1~3",
+            "toCoupon_GEQ5min": "1",
+            "toCoupon_GEQ15min": "1",
+            "toCoupon_GEQ25min": "0",
+            "direction_same": "0",
+            "direction_opp": "1"
+          }
+        }
+      ]
+    }
+  }
+]

@@ -28,4 +28,14 @@ __MACOSX/
 # OS files
 .DS_Store
 Thumbs.db
+*.egg-info/
+/data/development/
+/runs/experiments/
+/runs/probes/
+/research/runs/
 
+
+# Local serialized models and experiment inputs
+*.joblib
+*.pkl
+*.pickle
