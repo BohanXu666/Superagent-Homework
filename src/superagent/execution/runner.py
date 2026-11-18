@@ -241,106 +241,105 @@ class CandidateRunner:
             sandbox_solution = workspace_path / "solution.py"
             sandbox_prediction = workspace_path / output_name
             shutil.copyfile(saved, sandbox_solution)
-            try:
-                safe_train_features = _copy_image_features(
-                    train_features, workspace_path / "assets" / "train"
-                )
-                safe_predict_features = _copy_image_features(
-                    predict_features, workspace_path / "assets" / "predict"
-                )
-                labels = train_labels.to_numpy() if hasattr(train_labels, "to_numpy") else train_labels
-                with sandbox_input.open("wb") as stream:
-                    pickle.dump({"X_train": safe_train_features, "y_train": labels,
-                                 "X_validation": safe_predict_features, "task_spec": safe_task_spec}, stream)
-                dependency_roots = installer.installed_paths()
+            safe_train_features = _copy_image_features(
+                train_features, workspace_path / "assets" / "train"
+            )
+            safe_predict_features = _copy_image_features(
+                predict_features, workspace_path / "assets" / "predict"
+            )
+            labels = train_labels.to_numpy() if hasattr(train_labels, "to_numpy") else train_labels
+            with sandbox_input.open("wb") as stream:
+                pickle.dump({"X_train": safe_train_features, "y_train": labels,
+                             "X_validation": safe_predict_features, "task_spec": safe_task_spec}, stream)
+            dependency_roots = installer.installed_paths()
 
-                def execute_attempt(attempt_number: int) -> tuple[str, str, str | None, float]:
-                    remaining = self.timeout_seconds - (time.monotonic() - started)
-                    attempt_stdout = folder / f"stdout.attempt_{attempt_number}.log"
-                    attempt_stderr = folder / f"stderr.attempt_{attempt_number}.log"
-                    if remaining <= 0:
-                        attempt_error = f"Candidate exceeded {self.timeout_seconds} seconds."
-                        attempt_stdout.write_text("", encoding="utf-8")
-                        attempt_stderr.write_text("", encoding="utf-8")
-                        attempts.append({
-                            "attempt": attempt_number,
-                            "status": "timeout",
-                            "runtime_seconds": 0.0,
-                            "stdout_path": _relative(run_root, attempt_stdout),
-                            "stderr_path": _relative(run_root, attempt_stderr),
-                            "error_summary": attempt_error,
-                        })
-                        return "timeout", "", attempt_error, 0.0
-                    attempt_started = time.monotonic()
-                    try:
-                        proc = subprocess.run(
-                            [sys.executable, "-c", _WORKER, str(sandbox_input),
-                             str(sandbox_solution), str(sandbox_prediction),
-                             json.dumps([str(path) for path in dependency_roots])],
-                            cwd=workspace_path, capture_output=True, text=True, timeout=remaining,
-                            env=_candidate_environment(package_root, dependency_roots),
-                        )
-                        stdout, stderr = proc.stdout, proc.stderr
-                        attempt_status = "success" if proc.returncode == 0 else "error"
-                        attempt_error = None if proc.returncode == 0 else (
-                            stderr[-4000:] or f"Exit code {proc.returncode}."
-                        )
-                    except subprocess.TimeoutExpired as exc:
-                        stdout = exc.stdout.decode(errors="replace") if isinstance(exc.stdout, bytes) else (exc.stdout or "")
-                        stderr = exc.stderr.decode(errors="replace") if isinstance(exc.stderr, bytes) else (exc.stderr or "")
-                        attempt_status = "timeout"
-                        attempt_error = f"Candidate exceeded {self.timeout_seconds} seconds."
-                    elapsed = round(time.monotonic() - attempt_started, 4)
-                    attempt_stdout.write_text(stdout, encoding="utf-8")
-                    attempt_stderr.write_text(stderr, encoding="utf-8")
-                    attempt_record = {
+            def execute_attempt(attempt_number: int) -> tuple[str, str, str | None, float]:
+                remaining = self.timeout_seconds - (time.monotonic() - started)
+                attempt_stdout = folder / f"stdout.attempt_{attempt_number}.log"
+                attempt_stderr = folder / f"stderr.attempt_{attempt_number}.log"
+                if remaining <= 0:
+                    attempt_error = f"Candidate exceeded {self.timeout_seconds} seconds."
+                    attempt_stdout.write_text("", encoding="utf-8")
+                    attempt_stderr.write_text("", encoding="utf-8")
+                    attempts.append({
                         "attempt": attempt_number,
-                        "status": attempt_status,
-                        "runtime_seconds": elapsed,
+                        "status": "timeout",
+                        "runtime_seconds": 0.0,
                         "stdout_path": _relative(run_root, attempt_stdout),
                         "stderr_path": _relative(run_root, attempt_stderr),
                         "error_summary": attempt_error,
-                    }
-                    attempts.append(attempt_record)
-                    return attempt_status, stderr, attempt_error, elapsed
+                    })
+                    return "timeout", "", attempt_error, 0.0
+                attempt_started = time.monotonic()
+                try:
+                    proc = subprocess.run(
+                        [sys.executable, "-c", _WORKER, str(sandbox_input),
+                         str(sandbox_solution), str(sandbox_prediction),
+                         json.dumps([str(path) for path in dependency_roots])],
+                        cwd=workspace_path, capture_output=True, text=True, timeout=remaining,
+                        env=_candidate_environment(package_root, dependency_roots),
+                    )
+                    stdout, stderr = proc.stdout, proc.stderr
+                    attempt_status = "success" if proc.returncode == 0 else "error"
+                    attempt_error = None if proc.returncode == 0 else (
+                        stderr[-4000:] or f"Exit code {proc.returncode}."
+                    )
+                except subprocess.TimeoutExpired as exc:
+                    stdout = exc.stdout.decode(errors="replace") if isinstance(exc.stdout, bytes) else (exc.stdout or "")
+                    stderr = exc.stderr.decode(errors="replace") if isinstance(exc.stderr, bytes) else (exc.stderr or "")
+                    attempt_status = "timeout"
+                    attempt_error = f"Candidate exceeded {self.timeout_seconds} seconds."
+                elapsed = round(time.monotonic() - attempt_started, 4)
+                attempt_stdout.write_text(stdout, encoding="utf-8")
+                attempt_stderr.write_text(stderr, encoding="utf-8")
+                attempt_record = {
+                    "attempt": attempt_number,
+                    "status": attempt_status,
+                    "runtime_seconds": elapsed,
+                    "stdout_path": _relative(run_root, attempt_stdout),
+                    "stderr_path": _relative(run_root, attempt_stderr),
+                    "error_summary": attempt_error,
+                }
+                attempts.append(attempt_record)
+                return attempt_status, stderr, attempt_error, elapsed
 
-                status, stderr, error, elapsed = execute_attempt(1)
-                candidate_runtime += elapsed
-                missing_module = find_missing_module(stderr) if status == "error" else None
-                if missing_module:
-                    remaining = self.timeout_seconds - (time.monotonic() - started)
-                    install_budget = min(INSTALL_TIMEOUT_SECONDS, max(0.0, remaining))
-                    install_started = time.monotonic()
-                    dependency_install = installer.install(missing_module, install_budget)
-                    dependency_install_seconds = round(time.monotonic() - install_started, 4)
-                    dependency_install["duration_seconds"] = dependency_install_seconds
-                    if dependency_install.get("status") == "installed":
-                        dependency_roots = installer.installed_paths()
-                        status, stderr, error, elapsed = execute_attempt(2)
-                        candidate_runtime += elapsed
-                    elif dependency_install.get("status") == "not_allowed":
-                        error = (
-                            f"Missing Python module {missing_module!r}; it is not in the approved "
-                            "automatic-install list."
-                        )
-                    elif dependency_install.get("status") == "time_budget_exhausted":
-                        error = f"Missing Python module {missing_module!r}; no runtime remained to install it."
-                    elif dependency_install.get("status") in {"already_installed", "previous_install_failed"}:
-                        error = (
-                            f"Missing Python module {missing_module!r}; its approved package was already "
-                            "attempted in this run and remains unavailable."
-                        )
-                    else:
-                        error = (
-                            f"Missing Python module {missing_module!r}; automatic installation "
-                            f"failed ({dependency_install.get('status')}, "
-                            f"{dependency_install.get('error_kind') or 'no additional detail'})."
-                        )
+            status, stderr, error, elapsed = execute_attempt(1)
+            candidate_runtime += elapsed
+            missing_module = find_missing_module(stderr) if status == "error" else None
+            if missing_module:
+                remaining = self.timeout_seconds - (time.monotonic() - started)
+                install_budget = min(INSTALL_TIMEOUT_SECONDS, max(0.0, remaining))
+                install_started = time.monotonic()
+                dependency_install = installer.install(missing_module, install_budget)
+                dependency_install_seconds = round(time.monotonic() - install_started, 4)
+                dependency_install["duration_seconds"] = dependency_install_seconds
+                if dependency_install.get("status") == "installed":
+                    dependency_roots = installer.installed_paths()
+                    status, stderr, error, elapsed = execute_attempt(2)
+                    candidate_runtime += elapsed
+                elif dependency_install.get("status") == "not_allowed":
+                    error = (
+                        f"Missing Python module {missing_module!r}; it is not in the approved "
+                        "automatic-install list."
+                    )
+                elif dependency_install.get("status") == "time_budget_exhausted":
+                    error = f"Missing Python module {missing_module!r}; no runtime remained to install it."
+                elif dependency_install.get("status") in {"already_installed", "previous_install_failed"}:
+                    error = (
+                        f"Missing Python module {missing_module!r}; its approved package was already "
+                        "attempted in this run and remains unavailable."
+                    )
+                else:
+                    error = (
+                        f"Missing Python module {missing_module!r}; automatic installation "
+                        f"failed ({dependency_install.get('status')}, "
+                        f"{dependency_install.get('error_kind') or 'no additional detail'})."
+                    )
 
-                if status == "success" and not sandbox_prediction.is_file():
-                    status, error = "error", "Candidate exited without writing predictions."
-                elif status == "success":
-                    shutil.copyfile(sandbox_prediction, prediction_path)
+            if status == "success" and not sandbox_prediction.is_file():
+                status, error = "error", "Candidate exited without writing predictions."
+            elif status == "success":
+                shutil.copyfile(sandbox_prediction, prediction_path)
         result = CandidateExecutionResult(
             candidate_id, status, round(candidate_runtime, 4),
             _relative(run_root, prediction_path) if status == "success" else None,

@@ -9,6 +9,12 @@
 
 ### 2026-11-18
 
+**决策：** 候选运行的超时由单次执行 attempt 自身处理；数据准备和结果处理不保留没有异常分支的外层 `try`。
+
+**对应执行：** 删除执行器中多余的外层 `try` 并调整代码缩进，修复 `runner.py` 无法解析、CLI 无法启动的问题。通过 `python src/superagent/cli.py search --help` 确认入口可启动；未运行实验。
+
+### 2026-11-18
+
 **决策：** 候选代码缺少 Python 库时，控制程序先检查批准清单；若有对应的固定版本，则安装到本次运行的独立包目录，并立即用原候选重试一次。候选代码不能自行安装或联网；未批准、安装失败或重试仍失败时，作为执行失败进入 debug。
 
 **对应执行：** 新增可选依赖清单和运行目录级安装器；执行器从 `ModuleNotFoundError` 识别缺失模块、调用 pip 安装固定版本、在候选总时限内重试一次，并记录各次执行与安装结果；候选进程只读访问已安装包目录且不接收 pip/uv 索引环境变量；在 LLM 上下文中说明基础包、按需安装包及限制；更新接口、README 和执行记录说明。具体文件：configs/optional_dependencies.yaml、src/superagent/execution/dependencies.py、src/superagent/execution/runner.py、src/superagent/contracts.py、src/superagent/controller/orchestrator.py、src/superagent/llm/prompts.py、docs/interfaces.md、README.md、record.md。
