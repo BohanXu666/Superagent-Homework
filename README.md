@@ -36,7 +36,8 @@ ppai_project/
 ├── .gitignore
 ├── configs/
 │   ├── default.yaml
-│   └── model_prices.yaml
+│   ├── model_prices.yaml
+│   └── optional_dependencies.yaml
 ├── docs/
 │   ├── team-plan.md
 │   ├── interfaces.md
@@ -79,6 +80,7 @@ ppai_project/
 │       │   └── prediction_validator.py
 │       ├── execution/
 │       │   ├── runner.py
+│       │   ├── dependencies.py
 │       │   └── workspace.py
 │       ├── evaluation/
 │       │   └── scorer.py
@@ -122,6 +124,8 @@ record.md 记录团队确认的设计决策及相应代码改动。
 ```bash
 pip install -r requirements.txt
 ```
+
+候选执行时若因 `ModuleNotFoundError` 缺少 `configs/optional_dependencies.yaml` 中的可选包，控制程序会在本次运行目录下安装固定版本，并立即用原候选重试一次。安装包和基础环境版本约束保存在 `runs/local/<run_id>/candidate_dependencies/`，安装记录保存在 `logs/dependency_installs.jsonl`。候选代码本身仍不能运行 pip、启动外部进程或联网；未列入清单的包或安装失败会作为执行错误交给后续 debug。按需安装需要服务器能够访问配置的软件源，安装时间计入候选的 300 秒总时限。
 
 项目支持单轮 run 和完整 search 两种入口。run 只执行一次提案、候选执行和验证评分；search 按候选树自动循环，并在锁定候选后完成最终预测。Mock 是默认客户端，不产生 API 费用。
 

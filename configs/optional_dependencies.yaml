@@ -1,0 +1,13 @@
+packages:
+  catboost:
+    distribution: catboost
+    version: "1.2.10"
+  imblearn:
+    distribution: imbalanced-learn
+    version: "0.14.2"
+  lightgbm:
+    distribution: lightgbm
+    version: "4.7.0"
+  xgboost:
+    distribution: xgboost
+    version: "2.1.4"

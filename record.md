@@ -9,6 +9,12 @@
 
 ### 2026-11-18
 
+**决策：** 候选代码缺少 Python 库时，控制程序先检查批准清单；若有对应的固定版本，则安装到本次运行的独立包目录，并立即用原候选重试一次。候选代码不能自行安装或联网；未批准、安装失败或重试仍失败时，作为执行失败进入 debug。
+
+**对应执行：** 新增可选依赖清单和运行目录级安装器；执行器从 `ModuleNotFoundError` 识别缺失模块、调用 pip 安装固定版本、在候选总时限内重试一次，并记录各次执行与安装结果；候选进程只读访问已安装包目录且不接收 pip/uv 索引环境变量；在 LLM 上下文中说明基础包、按需安装包及限制；更新接口、README 和执行记录说明。具体文件：configs/optional_dependencies.yaml、src/superagent/execution/dependencies.py、src/superagent/execution/runner.py、src/superagent/contracts.py、src/superagent/controller/orchestrator.py、src/superagent/llm/prompts.py、docs/interfaces.md、README.md、record.md。
+
+### 2026-11-18
+
 **决策：** 参考 AIDE 的任务目录和数据概览方式，让同一 SuperAgent 能处理多种分类输入格式，包括图像；训练和验证数据可供候选代码使用，测试数据仍只留给最终阶段。LLM 只接收数据摘要，不接收图像像素或本机路径。
 
 **对应执行：** 扩展数据加载器以支持 CSV、TSV、JSON/JSONL/NDJSON、NumPy 表格或图像数组、按类别目录组织的图像，以及带图像路径的表格清单；更新图像数据摘要和候选输入提示；搜索阶段任务清单只保存训练/验证路径，并对进入 LLM 上下文的本机路径做脱敏；改进文本/表格模态判别；更新接口说明、依赖和 README，并新增本记录文件。具体文件：src/superagent/contracts.py、src/superagent/data/loader.py、src/superagent/data/inspector.py、src/superagent/cli.py、src/superagent/controller/orchestrator.py、src/superagent/llm/prompts.py、requirements.txt、docs/interfaces.md、README.md、record.md。

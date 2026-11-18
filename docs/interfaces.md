@@ -149,9 +149,11 @@ def fit_predict(
 - `candidate_id`
 - `status`：`success`、`error` 或 `timeout`
 - `runtime_seconds`
+- `dependency_install_seconds`、`dependency_install`：发生缺库安装时记录安装耗时、包版本、状态和安装路径；否则耗时为 0、记录为 `null`。`runtime_seconds` 单独统计候选进程耗时。
 - `stdout_path`、`stderr_path`
 - `prediction_path`（成功生成预测时）
 - `error_summary`（失败时）
+- `attempts`：候选首次运行及按需安装后的重试记录，含各次状态、耗时、错误摘要和标准输出/错误路径。
 
 评分器返回 `EvaluationResult`：
 
@@ -225,7 +227,9 @@ $$
 
 循环在预算不足、达到最大步数、达到为最终化预留后的时间界限、用量不可得或模型调用失败时停止。字段或代码格式无效的提案记为一次失败步骤；控制器在剩余预算和步数内继续搜索，不执行该提案。停止后按验证指标、运行时间、生成顺序确定唯一最佳候选；随后才允许加载测试特征与测试标签，执行一次最终重训、预测、格式检查和最终评估。最终测试指标不得写回搜索树或用于发起新候选。
 
-正式模型请求写出前先在 `model_calls.jsonl` 追加 `pending` 记录；收到响应后以相同 `call_id` 追加最终记录。若进程中断而只留下 `pending` 记录，恢复时按用量不可得处理并停止，避免漏记一次已发出的请求。候选程序运行在独立临时工作目录，仅复制候选代码、所需包和本轮序列化输入；Python 级文件访问守卫仅允许临时目录和 Python 运行环境，并允许只读访问 Linux cgroup v1/v2 的 CPU 配额文件，供 Joblib/Loky 和 scikit-learn 查询可用线程数；仍拒绝项目目录读取、其他外部文件访问、外部进程和网络连接。
+正式模型请求写出前先在 `model_calls.jsonl` 追加 `pending` 记录；收到响应后以相同 `call_id` 追加最终记录。若进程中断而只留下 `pending` 记录，恢复时按用量不可得处理并停止，避免漏记一次已发出的请求。候选程序运行在独立临时工作目录，仅复制候选代码、必要运行包和本轮序列化输入；Python 级文件访问守卫仅允许临时目录、Python 运行环境和本次运行的可选包目录只读访问，并允许只读访问 Linux cgroup v1/v2 的 CPU 配额文件，供 Joblib/Loky 和 scikit-learn 查询可用线程数；仍拒绝项目目录读取、其他外部文件访问、外部进程和网络连接。
+
+候选执行出现 `ModuleNotFoundError` 时，控制程序只从 `configs/optional_dependencies.yaml` 查找允许安装的模块与固定版本，并安装到本次运行目录下的独立包目录。安装成功后用相同候选代码立即重试一次；候选执行总时限包含安装耗时。未知模块、重复安装失败、安装超时或包版本冲突均保留失败记录，由后续 debug 候选改用已知可用的依赖。按需安装通过控制程序调用 pip 完成，候选代码自身不能安装包或访问网络；安装不会修改启动 Agent 的 Conda 环境。安装的 Python 包只能在运行目录中读取，不能由候选代码修改。
 
 若使用同一运行目录恢复中断的搜索，控制器从 model_calls.jsonl 的每个 `call_id` 最新记录恢复已用费用，并按首次启动的墙钟时间继续计算总时限；任何用量不可得记录都会保持停止状态，不将未知费用计为零。已开始最终化的运行不能恢复搜索，防止测试集访问后再改变候选选择。
 
@@ -243,7 +247,11 @@ runs/<run_id>/
 ├── logs/
 │   ├── model_calls.jsonl
 │   ├── decisions.jsonl
-│   └── candidate_results.jsonl
+│   ├── candidate_results.jsonl
+│   └── dependency_installs.jsonl
+├── candidate_dependencies/
+│   ├── base_constraints.txt  # 按需安装时捕获的基础环境版本约束
+│   └── packages/             # 本次运行按需安装的可选包
 └── final/
     ├── solution.py
     ├── predictions.csv
@@ -264,6 +272,7 @@ runs/<run_id>/
 | `logs/model_calls.jsonl`                | 本次运行的所有模型调用记录，包括模型、调用用途、实际输入输出 token、计费单价、费用，以及请求和回复的记录位置。 |
 | `logs/decisions.jsonl`                  | 控制器每轮的决策记录，包括选择的候选或下一步动作、决策依据、剩余预算，以及停止原因。 |
 | `logs/candidate_results.jsonl`          | 每个候选方案的索引记录，汇总候选编号、父候选、实验动作、运行状态、验证指标和结果文件位置。 |
+| `logs/dependency_installs.jsonl`        | 控制程序按需安装可选依赖时记录模块名、固定包版本、安装状态、耗时和运行目录内的安装路径；不保存 pip 原始输出。 |
 | `final/solution.py`                     | 最终选定并可运行的分类方案，包含预测所需的预处理和模型代码。 |
 | `final/predictions.csv`                 | 最终测试集预测结果，按测试样本原始顺序保存，并遵守该任务公布的输出格式。 |
 | `final/final_evaluation.json`           | 最终测试集评估结果。只在方案锁定后生成，不返回给 Agent，也不用于候选选择。 |

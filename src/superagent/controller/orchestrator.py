@@ -23,6 +23,7 @@ from superagent.contracts import (
 from superagent.controller.budget import BudgetTracker, load_model_price
 from superagent.controller.search_policy import choose_next_action
 from superagent.data.inspector import summarize_development_data
+from superagent.execution.dependencies import load_optional_dependencies
 from superagent.evaluation.scorer import score_predictions
 from superagent.execution.runner import CandidateRunner
 from superagent.llm.prompts import build_request, parse_proposal
@@ -215,6 +216,7 @@ def run_single_round(
     max_output_tokens = int(configured_output_tokens) if configured_output_tokens is not None else None
     budget_output_tokens = max_output_tokens or int(config.get("budget_output_token_reserve", 8192))
     budget = budget or BudgetTracker(config.get("budget_rmb", 20.0), logger)
+    optional_dependencies = load_optional_dependencies()
     context = LLMContext(
         task=task_context,
         data_summary=summary,
@@ -225,6 +227,17 @@ def run_single_round(
             "task_spec_fields": ["task_description", "problem_type", "modality", "class_labels", "metric"],
             "parent_candidate": parent_summary,
             "requested_action": expected_action,
+            "python_dependencies": {
+                "base_packages": ["numpy", "pandas", "scikit-learn", "Pillow", "PyYAML"],
+                "optional_packages_installed_on_demand": {
+                    module: f"{item['distribution']}=={item['version']}"
+                    for module, item in optional_dependencies.items()
+                },
+                "rule": (
+                    "If an allowlisted optional import is missing, the controller installs its pinned "
+                    "version in this run and retries the same candidate once. Do not run pip, subprocesses, or network code."
+                ),
+            },
         },
         available_tools=[
             {"name": "CandidateRunner", "description": "Run one candidate on train data and predict validation rows."},

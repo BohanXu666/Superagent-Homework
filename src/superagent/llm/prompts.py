@@ -15,6 +15,9 @@ hypothesis, change_summary, code. Do not use Markdown fences or add commentary.
 The code must define fit_predict(train_features, train_labels, predict_features, task_spec)
 and return superagent.contracts.PredictionOutput with labels and, when required by the metric,
 probabilities. Match probability columns to task.class_labels order.
+Use only the base Python packages or optional packages listed in workspace_contract.python_dependencies.
+If an allowlisted package is missing, the controller installs its pinned version and retries this candidate once.
+Do not install packages, start subprocesses, or access the network from candidate code.
 For image tasks, path-based inputs use the image-path column named in the data summary; load
 them with Pillow inside the candidate process. Array-based inputs are NumPy arrays. Image pixels
 and local paths are not included in the model context.

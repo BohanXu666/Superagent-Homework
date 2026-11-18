@@ -1,5 +1,5 @@
 """Shared data contracts."""
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from decimal import Decimal
 from typing import Any, Literal
 
@@ -81,6 +81,9 @@ class CandidateExecutionResult:
     stdout_path: str
     stderr_path: str
     error_summary: str | None = None
+    dependency_install_seconds: float = 0.0
+    dependency_install: dict[str, Any] | None = None
+    attempts: list[dict[str, Any]] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
