@@ -10,3 +10,10 @@ max_debug_attempts: 5
 patience: 2
 max_runtime_seconds: 7200
 finalization_reserve_seconds: 900
+max_resource_requests_per_candidate: 2
+max_resource_requests_per_run: 30
+max_resource_search_results: 5
+resource_timeout_seconds: 20
+model_download_timeout_seconds: 300
+max_model_downloads: 2
+max_model_download_bytes: 2147483648

@@ -104,6 +104,7 @@ class ExperimentProposal:
     hypothesis: str
     change_summary: str
     code: str
+    resource_requests: list[dict[str, Any]] = field(default_factory=list)
 
 
 @dataclass(frozen=True)

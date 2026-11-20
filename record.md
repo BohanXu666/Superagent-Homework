@@ -52,3 +52,10 @@
 **决策：** 候选进程可只读查询 Linux cgroup v1/v2 CPU 配额，供 scikit-learn、Joblib/Loky 识别可用线程数；无效模型提案按失败步骤记账，在既定预算、步数和时间限制内继续搜索。含多个 JSON 对象的回复使用最后一个通过提案字段和代码语法校验的对象。
 
 **对应执行：** 文件守卫仅对白名单中的三个 cgroup CPU 配额文件开放只读访问；提案解析器扫描回复并选择最后一个有效结构化提案；控制器将无效提案记为 `proposal_rejected`，不再因此提前结束搜索；更新接口规则及对应回归测试。具体文件：src/superagent/execution/runner.py、src/superagent/llm/prompts.py、src/superagent/controller/orchestrator.py、docs/interfaces.md、tests/test_execution_base.py、tests/test_single_round.py、record.md。
+
+
+### 2026-11-20
+
+**决策：** 允许 SuperAgent 在运行时自主检索通用研究资料与公开预训练模型，并在候选实验中使用下载的模型资源。联网由控制程序通用工具执行；不按课程任务名称路由专用方案，不执行候选联网或下载仓库代码。测试集仍只在最终化阶段访问。
+
+**对应执行：** 新增 Crossref 文献检索与 Hugging Face 模型检索/下载工具；为提案增加 resource_requests；将资源请求、检索结果、固定模型版本和下载量写入运行日志；把只读模型资源别名传给候选执行器，并由最终化复用获选候选的资源。设置每轮请求数、搜索结果数、下载模型数、下载总量及网络时限；更新接口说明与 README。具体文件：src/superagent/tools/online_resources.py、src/superagent/contracts.py、src/superagent/llm/prompts.py、src/superagent/llm/client.py、src/superagent/controller/orchestrator.py、src/superagent/execution/runner.py、src/superagent/cli.py、configs/default.yaml、docs/interfaces.md、README.md、tests/test_single_round.py、record.md。

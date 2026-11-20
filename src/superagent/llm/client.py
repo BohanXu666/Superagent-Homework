@@ -51,7 +51,7 @@ class MockLLMClient:
             change = "Create a simple baseline using only the supplied training labels."
         content = self.response_content or json.dumps(
             {"action": action, "parent_candidate_id": parent_id, "hypothesis": hypothesis,
-             "change_summary": change, "code": code}, ensure_ascii=False,
+             "change_summary": change, "code": code, "resource_requests": []}, ensure_ascii=False,
         )
         return LLMResponse(content, "mock", "deterministic-mock", status="mock")
 

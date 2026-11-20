@@ -25,8 +25,9 @@ import importlib.util, json, os, pickle, sys, traceback
 from pathlib import Path
 xfile, solution, outfile = map(Path, sys.argv[1:4])
 _DEPENDENCY_ROOTS = tuple(Path(value).resolve() for value in json.loads(sys.argv[4]))
+_RESOURCE_ROOTS = tuple(Path(value).resolve() for value in json.loads(sys.argv[5]))
 
-_ALLOWED_ROOTS = tuple(Path(value).resolve() for value in (Path.cwd(), sys.prefix, sys.base_prefix)) + _DEPENDENCY_ROOTS
+_ALLOWED_ROOTS = tuple(Path(value).resolve() for value in (Path.cwd(), sys.prefix, sys.base_prefix)) + _DEPENDENCY_ROOTS + _RESOURCE_ROOTS
 _WORKSPACE_ROOT = Path.cwd().resolve()
 _CPU_QUOTA_PATHS = {Path(value) for value in (
     "/sys/fs/cgroup/cpu.max",
@@ -224,6 +225,25 @@ class CandidateRunner:
         prediction_path = folder / output_name
         allowed_fields = ("task_description", "problem_type", "modality", "class_labels", "metric")
         safe_task_spec = {key: task_spec[key] for key in allowed_fields if key in task_spec}
+        model_root = (run_root / "resources" / "models").resolve()
+        safe_resources: dict[str, str] = {}
+        resource_roots: list[Path] = []
+        resources = task_spec.get("resources", {})
+        if not isinstance(resources, dict):
+            raise ValueError("task_spec.resources must be a mapping of aliases to run-local model directories.")
+        for alias, path_value in resources.items():
+            if not isinstance(alias, str) or not alias or any(
+                char not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-" for char in alias
+            ):
+                raise ValueError("task_spec.resources contains an invalid alias.")
+            path = Path(path_value)
+            resolved = (path if path.is_absolute() else run_root / path).resolve()
+            if not resolved.is_relative_to(model_root) or not resolved.is_dir():
+                raise ValueError("Model resources must point to existing directories under this run's resources/models.")
+            safe_resources[alias] = str(resolved)
+            resource_roots.append(resolved)
+        if safe_resources:
+            safe_task_spec["resources"] = safe_resources
         if "class_labels" not in safe_task_spec or "metric" not in safe_task_spec:
             raise ValueError("task_spec must include class_labels and metric.")
         status, error = "success", None
@@ -275,7 +295,8 @@ class CandidateRunner:
                     proc = subprocess.run(
                         [sys.executable, "-c", _WORKER, str(sandbox_input),
                          str(sandbox_solution), str(sandbox_prediction),
-                         json.dumps([str(path) for path in dependency_roots])],
+                         json.dumps([str(path) for path in dependency_roots]),
+                         json.dumps([str(path) for path in resource_roots])],
                         cwd=workspace_path, capture_output=True, text=True, timeout=remaining,
                         env=_candidate_environment(package_root, dependency_roots),
                     )

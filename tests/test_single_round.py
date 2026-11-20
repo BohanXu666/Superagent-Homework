@@ -112,7 +112,7 @@ def test_invalid_proposal_stops_without_candidate_execution() -> None:
     data = load_development_data(task_dir)
     task = _task(task_dir, data)
     bad = json.dumps({"action": "draft", "parent_candidate_id": None, "hypothesis": "bad",
-                      "change_summary": "bad", "code": "def fit_predict(:"})
+                      "change_summary": "bad", "code": "def fit_predict(:", "resource_requests": []})
     client = MockLLMClient(bad)
     run_dir = ROOT / "runs" / "tmp" / f"step3-invalid-{uuid.uuid4().hex}"
     result = run_single_round(task, data, client, run_dir,
@@ -125,9 +125,11 @@ def test_invalid_proposal_stops_without_candidate_execution() -> None:
 
 def test_parse_proposal_uses_last_valid_json_object() -> None:
     first = {"action": "draft", "parent_candidate_id": None, "hypothesis": "incomplete",
-             "change_summary": "first attempt", "code": "def fit_predict(*args):\n    return None"}
+             "change_summary": "first attempt", "code": "def fit_predict(*args):\n    return None",
+             "resource_requests": []}
     second = {"action": "draft", "parent_candidate_id": None, "hypothesis": "corrected",
-              "change_summary": "second attempt", "code": "def fit_predict(*args):\n    return None"}
+              "change_summary": "second attempt", "code": "def fit_predict(*args):\n    return None",
+              "resource_requests": []}
     proposal = parse_proposal(
         json.dumps(first) + "\nI need to correct that.\n" + json.dumps(second)
     )
@@ -145,7 +147,7 @@ def test_search_continues_after_invalid_proposal() -> None:
     )
     valid_content = json.dumps({
         "action": "draft", "parent_candidate_id": None, "hypothesis": "baseline",
-        "change_summary": "majority class", "code": code,
+        "change_summary": "majority class", "code": code, "resource_requests": [],
     })
 
     class SequenceClient:
@@ -177,7 +179,8 @@ def test_failed_candidate_can_be_selected_as_debug_parent() -> None:
         "    raise RuntimeError('mock candidate failure')\n"
     )
     first_content = json.dumps({"action": "draft", "parent_candidate_id": None, "hypothesis": "baseline",
-                                "change_summary": "initial attempt", "code": failing_code})
+                                "change_summary": "initial attempt", "code": failing_code,
+                                "resource_requests": []})
     first_dir = ROOT / "runs" / "tmp" / f"step3-parent-fail-{uuid.uuid4().hex}"
     config = yaml.safe_load((ROOT / "configs" / "default.yaml").read_text(encoding="utf-8"))
     first = run_single_round(task, data, MockLLMClient(first_content), first_dir, config,

@@ -11,6 +11,7 @@
 3. LLM 输出结构化实验**提案**；控制程序负责**校验、执行、评分、记录和停止**。
 4. 搜索阶段只向候选代码提供**训练集**和**验证集**。**测试特征**仅在方案选定后用于最终预测；测试标签仅由最终评估程序读取。
 5. 所有路径使用相对于项目根目录或本次运行目录的相对路径，不写入成员个人电脑的绝对路径。
+6. 联网只由控制程序的通用资源工具执行；外部结果按不可信资料处理，不得用于查找任务或数据集的现成专用解法。
 
 ## 2. 数据流
 
@@ -106,7 +107,8 @@
   "parent_candidate_id": "cand_003",
   "hypothesis": "使用适合类别特征的编码方式可能提升验证集准确率。",
   "change_summary": "替换类别特征编码，并保持其余训练流程不变。",
-  "code": "完整的 Python 候选方案代码"
+  "code": "完整的 Python 候选方案代码",
+  "resource_requests": []
 }
 ```
 
@@ -117,8 +119,11 @@
 | `hypothesis`          | 字符串          | 简短说明本次实验想验证什么                  |
 | `change_summary`      | 字符串          | 简述相对父候选的改动                        |
 | `code`                | 字符串          | 完整、可执行的候选代码                      |
+| `resource_requests`   | 对象数组        | 必填；最多两个通用论文检索、模型检索或模型下载请求 |
 
 初版使用完整代码，便于独立执行、保存和复现。`debug` 用于处理父候选的执行错误；`improve` 用于从有效候选继续探索。提案不包含模型自报的分数、费用或是否优于历史方案。
+
+resource_requests 是每轮最多两个对象的必填数组，支持 paper_search、model_search 和 model_download。前两者分别使用 Crossref 和 Hugging Face 公共模型目录检索，搜索结果在后续轮次提供给 LLM。模型下载可在当前候选中使用，并固定到控制程序解析出的提交版本；仅下载模型权重与配置等数据文件，不下载或执行仓库代码。
 
 ## 8. 候选代码接口
 
@@ -135,7 +140,7 @@ def fit_predict(
 ```
 
 - `train_features` 和 `predict_features` 可为表格、含本地图片路径列的图像清单或 NumPy 图像数组；文本作为字符串字段。
-- `task_spec` 含模态、类别顺序和任务指标，不含测试标签或测试路径。
+- `task_spec` 含模态、类别顺序和任务指标，不含测试标签或测试路径；可选的 resources 字段按别名提供控制程序下载的只读模型目录。
 - 函数返回 `PredictionOutput`：至少包含 `labels`；指标需要概率时还需返回 `probabilities`。
 - `labels` 必须与输入行数相同、顺序一致，且类别值属于 `class_labels`。
 - `probabilities` 的形状为“样本数 × 类别数”，列顺序与 `class_labels` 一致。
@@ -239,6 +244,8 @@ $$
 runs/<run_id>/
 ├── task_manifest.json
 ├── data_summary.json
+├── resources/
+│   └── models/<alias>/          # 控制程序下载的公开模型权重与配置
 ├── candidates/
 │   └── <candidate_id>/
 │       ├── solution.py
@@ -248,7 +255,8 @@ runs/<run_id>/
 │   ├── model_calls.jsonl
 │   ├── decisions.jsonl
 │   ├── candidate_results.jsonl
-│   └── dependency_installs.jsonl
+│   ├── dependency_installs.jsonl
+│   └── resource_events.jsonl
 ├── candidate_dependencies/
 │   ├── base_constraints.txt  # 按需安装时捕获的基础环境版本约束
 │   └── packages/             # 本次运行按需安装的可选包
@@ -282,10 +290,23 @@ runs/<run_id>/
 - 数据加载器支持 CSV、TSV、JSON/JSONL/NDJSON、NumPy 数组、按类别目录组织的图像，以及带本地图像路径的清单；搜索阶段只读取训练和验证数据。图像像素和本机路径不进入 LLM 摘要，任务说明和历史错误中的本机路径在进入上下文前会被替换。
 - 开发阶段加载器只返回训练集和验证集；候选代码获得训练特征、训练标签、验证特征和任务规格，不获得验证标签、测试特征或测试标签。
 - 候选代码通过四参数 fit_predict 接口返回 PredictionOutput。执行器在子进程的临时工作目录中运行，记录状态、耗时、标准输出/错误和预测产物路径。图像路径会复制为无类别名的临时资产路径，因此按目录组织的测试图像不会通过路径泄露标签。
-- CandidateRunner 只向候选代码传递 task_description、problem_type、modality、class_labels 和 metric；完整任务清单中的 split 路径、测试标签及 task_id 不会进入候选进程。
+- CandidateRunner 只向候选代码传递 task_description、problem_type、modality、class_labels、metric 和已下载模型资源别名；模型资源目录在本轮运行内只读。完整任务清单中的 split 路径、测试标签及 task_id 不会进入候选进程。
 - 验证评分器只计算 validation 指标，支持 accuracy、balanced_accuracy、F1、precision、recall、ROC-AUC 和 log loss；不支持的指标会明确报错。预测 CSV 的列名和允许类别必须通过 OutputSpec 显式提供，检查器校验列名、行数、空值和类别值。
 - ModelCallRecord 按实际 token 数和配置中的官方标准单价计算费用；正式模型调用前，model_prices.yaml 必须填入课程指定日期的官方价格。
 - 单轮阶段只发起一次模型提案请求；提案无效、调用失败或候选失败时记录原因并结束，不自动修复或重试。CLI 默认使用不计费的 Mock 客户端；`--client aigc` 使用学校 AIGC V2 Chat Completions 接口，读取 `AIGC_API_KEY`，不记录请求头或密钥。
 - 学校 AIGC 客户端设置请求超时和最大输出 token；成功响应必须报告 `usage.prompt_tokens` 与 `usage.completion_tokens`（或对应 input/output 字段），否则记录未知用量并停止候选执行。
-- 构造 LLMContext 时仅包含任务说明、训练/验证摘要、候选接口、工具说明、历史摘要和预算；任务标识及测试集路径、特征、标签不进入上下文。历史非空时只附带控制器选定的一个父候选代码。
+- 构造 LLMContext 时仅包含任务说明、训练/验证摘要、候选接口、工具说明、历史摘要、可用资源和预算；任务标识及测试集路径、特征、标签不进入上下文。历史非空时只附带控制器选定的一个父候选代码。
+- 控制程序可按提案请求检索通用论文与公开模型；每轮最多两个资源请求，每次运行最多下载两个模型且总量不超过 2 GiB。仅访问 Crossref 与 Hugging Face 公共模型仓库，模型固定到解析出的提交版本，且只下载权重和配置数据。候选进程不联网、不执行下载仓库内的代码，模型目录只读。
+- 资源请求耗时计入运行时限并为最终化预留时间；资源工具失败会记录事件，候选仍可使用已有资源继续执行。论文检索结果进入后续轮次上下文；获选候选记录的资源映射供最终预测复用。
 - 临时 smoke 运行写入 runs/tmp/，该目录由 .gitignore 忽略；正式运行记录另按本文件第 12 节保存。
+
+
+## 14. 通用联网资源
+
+ExperimentProposal 增加 resource_requests，支持通用 Crossref 文献检索、Hugging Face 公共模型检索和模型下载。请求与结果写入 runs/<run_id>/logs/resource_events.jsonl，模型文件放在 runs/<run_id>/resources/models/<alias>/。检索词用于方法与通用模型，不用于查找课程任务或数据集的现成专用解法；外部摘要作为不可信参考资料处理。
+
+默认每轮最多两个请求、每次搜索最多五条结果、每次运行最多下载两个模型且总量不超过 2 GiB。搜索超时为 20 秒，单个模型下载总时限为 300 秒。下载仅限公开且非 gated 仓库，固定到解析出的提交版本，只保存 safetensors、ONNX、TFLite 权重和 JSON/文本/分词器配置，不下载或执行仓库代码。候选进程仍禁止联网、启动子进程或自行安装软件，模型资源只读。
+
+论文检索与模型检索分别使用 `{"kind":"paper_search","query":"general text embeddings","limit":5}` 和 `{"kind":"model_search","query":"general text embedding model","limit":5}`；下载使用 `{"kind":"model_download","repo_id":"organization/model","alias":"encoder"}`，`revision` 可选。下载只提供权重与配置文件；候选能否加载模型，取决于运行环境中是否已有相应推理库或该库已列入可选依赖清单。
+
+检索结果从下一轮开始提供给 LLM；下载资源可由当前候选按 task_spec.resources 中的别名使用。获选候选记录使用的资源映射，最终化沿用同一组资源。公开检索和下载不增加 LLM 调用，但耗时计入总运行时限。

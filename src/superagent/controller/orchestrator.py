@@ -29,6 +29,7 @@ from superagent.execution.runner import CandidateRunner
 from superagent.llm.prompts import build_request, parse_proposal
 from superagent.search.journal import best_candidate, load_candidates
 from superagent.tools.prediction_validator import write_predictions_csv
+from superagent.tools.online_resources import OnlineResourceTools
 from superagent.tracking.run_logger import RunLogger
 
 
@@ -217,6 +218,8 @@ def run_single_round(
     budget_output_tokens = max_output_tokens or int(config.get("budget_output_token_reserve", 8192))
     budget = budget or BudgetTracker(config.get("budget_rmb", 20.0), logger)
     optional_dependencies = load_optional_dependencies()
+    resource_tools = OnlineResourceTools(run_root, config)
+    resource_history, available_resources = resource_tools.llm_context()
     context = LLMContext(
         task=task_context,
         data_summary=summary,
@@ -224,7 +227,10 @@ def run_single_round(
             "function": "fit_predict(train_features, train_labels, predict_features, task_spec)",
             "return_value": "A mapping with labels and optional probabilities.",
             "data_access": "The process receives train_features, train_labels, and validation features only.",
-            "task_spec_fields": ["task_description", "problem_type", "modality", "class_labels", "metric"],
+            "task_spec_fields": ["task_description", "problem_type", "modality", "class_labels", "metric", "resources"],
+            "resources_available": available_resources,
+            "resource_history": resource_history,
+            "resource_request_limits": resource_tools.limits_context(),
             "parent_candidate": parent_summary,
             "requested_action": expected_action,
             "python_dependencies": {
@@ -243,6 +249,8 @@ def run_single_round(
             {"name": "CandidateRunner", "description": "Run one candidate on train data and predict validation rows."},
             {"name": "prediction_validator", "description": "Check validation prediction rows and class labels."},
             {"name": "validation_scorer", "description": "Compute the task metric locally using validation labels."},
+            {"name": "paper_search", "description": "Search general research references through Crossref."},
+            {"name": "pretrained_model_search_download", "description": "Search public Hugging Face models and download safe model assets."},
         ],
         history_summary=_history_summary(history),
         best_candidate=({key: best.get(key) for key in ("candidate_id", "validation_metric_value", "runtime_seconds")}
@@ -336,11 +344,14 @@ def run_single_round(
                                 "action": "proposal_rejected", "reason": "invalid_proposal"})
         return result
 
+    resource_events = resource_tools.execute_requests(proposal.resource_requests, candidate_id)
+    _, available_resources = resource_tools.llm_context()
+    candidate_resources = {alias: item["path"] for alias, item in available_resources.items()}
     candidate_dir = run_root / "candidates" / candidate_id
     candidate_dir.mkdir(parents=True, exist_ok=True)
     solution_path = candidate_dir / "solution.py"
     solution_path.write_text(proposal.code, encoding="utf-8")
-    task_spec = {**task_context, "class_labels": list(task.class_labels)}
+    task_spec = {**task_context, "class_labels": list(task.class_labels), "resources": candidate_resources}
     execution = CandidateRunner(int(config.get("candidate_timeout_seconds", 300))).run(
         candidate_id, solution_path, run_root, data, task_spec,
     )
@@ -349,6 +360,8 @@ def run_single_round(
               "parent_candidate_id": proposal.parent_candidate_id,
               "hypothesis": proposal.hypothesis, "change_summary": proposal.change_summary,
               "runtime_seconds": execution.runtime_seconds, "error_summary": execution.error_summary,
+              "resource_event_ids": [event["event_id"] for event in resource_events],
+              "resources": candidate_resources,
               "execution_path": f"candidates/{candidate_id}/execution.json",
               "solution_path": f"candidates/{candidate_id}/solution.py",
               "validation_result_path": None, "validation_metric_value": None}
@@ -374,7 +387,8 @@ def run_single_round(
             except Exception as exc:
                 result.update(status="evaluation_error", error_summary=str(exc))
     result["proposal"] = {"action": proposal.action, "parent_candidate_id": proposal.parent_candidate_id,
-                          "hypothesis": proposal.hypothesis, "change_summary": proposal.change_summary}
+                          "hypothesis": proposal.hypothesis, "change_summary": proposal.change_summary,
+                          "resource_requests": proposal.resource_requests}
     logger.record_candidate_result(result)
     logger.record_decision({"run_id": run_id, "candidate_id": candidate_id,
                             "action": "candidate_complete", "reason": "single_round_complete",
@@ -406,8 +420,16 @@ def run_search_loop(
         int(config.get("candidate_timeout_seconds", 300)),
     )
     search_deadline = started + max(0, total_seconds - reserve_seconds)
-    worst_round_seconds = int(getattr(client, "timeout_seconds", 0)) + int(
-        config.get("candidate_timeout_seconds", 300)
+    max_resource_requests = max(0, int(config.get("max_resource_requests_per_candidate", 2)))
+    max_candidate_downloads = min(max_resource_requests, max(0, int(config.get("max_model_downloads", 2))))
+    resource_time_reserve = (
+        max_resource_requests * int(config.get("resource_timeout_seconds", 20))
+        + max_candidate_downloads * int(config.get("model_download_timeout_seconds", 300))
+    )
+    worst_round_seconds = (
+        int(getattr(client, "timeout_seconds", 0))
+        + int(config.get("candidate_timeout_seconds", 300))
+        + resource_time_reserve
     )
     max_steps = int(config.get("max_steps", 18))
     stop_reason = "unknown"
@@ -457,6 +479,7 @@ def run_search_loop(
         "selected_candidate_id": selected.get("candidate_id") if selected else None,
         "selected_solution_path": selected.get("solution_path") if selected else None,
         "selected_validation_metric": selected.get("validation_metric_value") if selected else None,
+        "selected_resources": selected.get("resources", {}) if selected else {},
     }
     _write_json(run_root / "search_summary.json", summary)
     logger.record_decision({

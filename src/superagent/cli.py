@@ -226,6 +226,10 @@ def _run(args: argparse.Namespace) -> int:
                 "modality": task.modality,
                 "class_labels": list(task.class_labels),
                 "metric": task.metric,
+                "resources": {
+                    alias: item["path"]
+                    for alias, item in search.get("selected_resources", {}).items()
+                },
             }
             result["final"] = finalize_candidate(
                 run_directory / search["selected_solution_path"],
