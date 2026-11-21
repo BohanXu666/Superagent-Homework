@@ -59,3 +59,7 @@
 **决策：** 允许 SuperAgent 在运行时自主检索通用研究资料与公开预训练模型，并在候选实验中使用下载的模型资源。联网由控制程序通用工具执行；不按课程任务名称路由专用方案，不执行候选联网或下载仓库代码。测试集仍只在最终化阶段访问。
 
 **对应执行：** 新增 Crossref 文献检索与 Hugging Face 模型检索/下载工具；为提案增加 resource_requests；将资源请求、检索结果、固定模型版本和下载量写入运行日志；把只读模型资源别名传给候选执行器，并由最终化复用获选候选的资源。设置每轮请求数、搜索结果数、下载模型数、下载总量及网络时限；更新接口说明与 README。具体文件：src/superagent/tools/online_resources.py、src/superagent/contracts.py、src/superagent/llm/prompts.py、src/superagent/llm/client.py、src/superagent/controller/orchestrator.py、src/superagent/execution/runner.py、src/superagent/cli.py、configs/default.yaml、docs/interfaces.md、README.md、tests/test_single_round.py、record.md。
+
+**决策：** 为联网资源失败提供有界恢复和可行动反馈。网络错误、提前结束或无法解析的响应，以及暂时性 HTTP 错误，针对每条 HTTP 请求最多重试一次；其他永久 HTTP 错误不重试。失败原因交给后续搜索轮次；候选在模型资源不可用时运行其提案生成的备选方法。总下载数、字节上限、模型费用、运行时限和每轮 LLM 调用数保持原约束。
+
+**对应执行：** 为检索和模型文件请求加入 HTTP 状态分类、一次瞬时错误重试及尝试/重试/下载字节日志；把分片读取中断的字节计入下载额度；模型文件先写入事件独立的暂存目录，仅完整下载后才发布到别名路径，失败暂存不阻止同别名再次尝试；为 JSON 响应和模型文件读取设置单调总截止时间，并将重试包含在既有的资源请求时限预留中；将成功与失败资源事件摘要传入下一轮上下文；提示词要求候选校验资源并提供备选方法；更新接口文档和 README。具体文件：src/superagent/tools/online_resources.py、src/superagent/llm/prompts.py、docs/interfaces.md、README.md、record.md。

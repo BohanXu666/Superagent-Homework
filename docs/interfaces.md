@@ -305,8 +305,10 @@ runs/<run_id>/
 
 ExperimentProposal 增加 resource_requests，支持通用 Crossref 文献检索、Hugging Face 公共模型检索和模型下载。请求与结果写入 runs/<run_id>/logs/resource_events.jsonl，模型文件放在 runs/<run_id>/resources/models/<alias>/。检索词用于方法与通用模型，不用于查找课程任务或数据集的现成专用解法；外部摘要作为不可信参考资料处理。
 
-默认每轮最多两个请求、每次搜索最多五条结果、每次运行最多下载两个模型且总量不超过 2 GiB。搜索超时为 20 秒，单个模型下载总时限为 300 秒。下载仅限公开且非 gated 仓库，固定到解析出的提交版本，只保存 safetensors、ONNX、TFLite 权重和 JSON/文本/分词器配置，不下载或执行仓库代码。候选进程仍禁止联网、启动子进程或自行安装软件，模型资源只读。
+默认每轮最多两个请求、每次搜索最多五条结果、每次运行最多下载两个模型且总量不超过 2 GiB。搜索超时为 20 秒，单个模型下载总时限为 300 秒。网络超时、连接中断、响应体提前结束、无法解析的 JSON 响应及 HTTP 429/5xx 等错误会针对每条 HTTP 请求最多尝试两次；其他永久 HTTP 错误不重试。模型文件先下载到 `resources/models/.staging/<event_id>/`，全部完成后才移动到别名目录，失败的暂存文件不提供给候选，也不会阻止后续事件用同一别名重试。下载仅限公开且非 gated 仓库，固定到解析出的提交版本，只保存 safetensors、ONNX、TFLite 权重和 JSON/文本/分词器配置，不下载或执行仓库代码。候选进程仍禁止联网、启动子进程或自行安装软件，模型资源只读。
+
+`resource_events.jsonl` 每条记录包含状态、网络尝试数、重试数和下载字节数；失败时还包含错误类别、是否属于可重试错误及 HTTP 状态。最近的成功与失败事件会进入后续搜索轮次的 `workspace_contract.resource_history`，控制器不为资源失败额外调用 LLM。请求模型的候选必须检查资源别名和文件是否可用，并提供本候选生成的备选方法。
 
 论文检索与模型检索分别使用 `{"kind":"paper_search","query":"general text embeddings","limit":5}` 和 `{"kind":"model_search","query":"general text embedding model","limit":5}`；下载使用 `{"kind":"model_download","repo_id":"organization/model","alias":"encoder"}`，`revision` 可选。下载只提供权重与配置文件；候选能否加载模型，取决于运行环境中是否已有相应推理库或该库已列入可选依赖清单。
 
-检索结果从下一轮开始提供给 LLM；下载资源可由当前候选按 task_spec.resources 中的别名使用。获选候选记录使用的资源映射，最终化沿用同一组资源。公开检索和下载不增加 LLM 调用，但耗时计入总运行时限。
+检索结果和失败原因从下一轮开始提供给 LLM；下载资源可由当前候选按 task_spec.resources 中的别名使用。获选候选记录使用的资源映射，最终化沿用同一组资源。公开检索和下载不增加 LLM 调用，但耗时计入总运行时限。

@@ -5,8 +5,10 @@ import time
 import uuid
 from datetime import datetime, timezone
 from html import unescape
+from http.client import IncompleteRead
 from pathlib import Path, PurePosixPath
 from typing import Any
+from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlencode
 from urllib.request import Request, urlopen
 
@@ -18,10 +20,27 @@ _ALLOWED_SUFFIXES = _WEIGHT_SUFFIXES | {".json", ".txt", ".model", ".vocab", ".m
 _REPO_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,95}/[A-Za-z0-9][A-Za-z0-9._-]{0,95}$")
 _SHA_RE = re.compile(r"^[0-9a-fA-F]{40,64}$")
 _ALIAS_CHARS = set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-")
+MAX_NETWORK_ATTEMPTS = 2
+RESOURCE_RETRY_DELAY_SECONDS = 0.25
+_RETRYABLE_HTTP_STATUSES = {408, 425, 429, 500, 502, 503, 504}
+_NETWORK_ERRORS = (HTTPError, URLError, TimeoutError, ConnectionError, IncompleteRead)
 
 
 class ResourceToolError(Exception):
     """An expected request or resource-limit failure."""
+
+    failure_type = "resource_error"
+    retryable = False
+    http_status: int | None = None
+
+
+class ResourceRequestError(ResourceToolError):
+    def __init__(self, message: str, failure_type: str, retryable: bool,
+                 http_status: int | None = None) -> None:
+        super().__init__(message)
+        self.failure_type = failure_type
+        self.retryable = retryable
+        self.http_status = http_status
 
 
 class OnlineResourceTools:
@@ -45,11 +64,28 @@ class OnlineResourceTools:
     def llm_context(self) -> tuple[list[dict[str, Any]], dict[str, dict[str, Any]]]:
         history, available = [], {}
         for event in self._events():
-            if event.get("status") != "success":
+            kind, status = event.get("kind"), event.get("status")
+            if kind not in {"paper_search", "model_search", "model_download"}:
                 continue
-            if event["kind"] in {"paper_search", "model_search"}:
-                history.append({key: event.get(key) for key in ("event_id", "kind", "query", "results")})
-            elif event["kind"] == "model_download":
+            request = event.get("request", {})
+            entry = {key: event.get(key) for key in (
+                "event_id", "kind", "status", "network_attempts", "network_retries", "downloaded_bytes",
+            )}
+            if kind in {"paper_search", "model_search"}:
+                entry["query"] = event.get("query") or request.get("query")
+                if status == "success":
+                    entry["results"] = event.get("results", [])
+            else:
+                entry.update({key: event.get(key, request.get(key)) for key in (
+                    "repo_id", "alias", "resolved_revision", "files",
+                )})
+                entry["requested_revision"] = event.get("requested_revision", request.get("revision", "main"))
+            if status != "success":
+                entry.update({key: event.get(key) for key in (
+                    "error_summary", "failure_type", "retryable", "http_status",
+                )})
+            history.append(entry)
+            if status == "success" and kind == "model_download":
                 alias, relpath = event.get("alias"), event.get("resource_path")
                 if alias and relpath and (self.run_root / relpath).is_dir():
                     available[alias] = {"path": relpath, "repo_id": event.get("repo_id"),
@@ -60,6 +96,8 @@ class OnlineResourceTools:
         output = []
         for request in requests[:self.max_requests]:
             self.downloaded_this_request = 0
+            self.network_attempts = 0
+            self.network_retries = 0
             event = {"event_id": f"resource_{uuid.uuid4().hex[:12]}", "candidate_id": candidate_id,
                      "timestamp": datetime.now(timezone.utc).isoformat(), "kind": request["kind"],
                      "request": request, "status": "pending"}
@@ -71,13 +109,17 @@ class OnlineResourceTools:
                 elif request["kind"] == "model_search":
                     event.update(self._model_search(request))
                 else:
-                    event.update(self._download(request))
+                    event.update(self._download(request, event["event_id"]))
                 event["status"] = "success"
             except Exception as exc:
                 event["status"] = "failed"
                 event["error_summary"] = str(exc) if isinstance(exc, ResourceToolError) else f"Request failed ({type(exc).__name__})."
-                if request["kind"] == "model_download":
-                    event["downloaded_bytes"] = self.downloaded_this_request
+                event["failure_type"] = getattr(exc, "failure_type", "internal_error")
+                event["retryable"] = bool(getattr(exc, "retryable", False))
+                event["http_status"] = getattr(exc, "http_status", None)
+            event["network_attempts"] = self.network_attempts
+            event["network_retries"] = self.network_retries
+            event["downloaded_bytes"] = self.downloaded_this_request
             self._append(event)
             output.append(event)
         return output
@@ -117,7 +159,7 @@ class OnlineResourceTools:
                             "downloads": item.get("downloads"), "gated": bool(item.get("gated"))})
         return {"query": self._clean(request["query"], 200), "results": results}
 
-    def _download(self, request: dict[str, Any]) -> dict[str, Any]:
+    def _download(self, request: dict[str, Any], event_id: str) -> dict[str, Any]:
         repo, alias, revision = request["repo_id"].strip(), request["alias"], request.get("revision", "main")
         if not _REPO_RE.fullmatch(repo) or not alias or any(char not in _ALIAS_CHARS for char in alias):
             raise ResourceToolError("Invalid model repository or alias.")
@@ -154,51 +196,165 @@ class OnlineResourceTools:
             raise ResourceToolError("Repository has no supported weights and configuration files.")
         if known_size > self.max_bytes - downloaded_before:
             raise ResourceToolError("Model files exceed the remaining run download limit.")
-        target_root = self.run_root / "resources" / "models" / alias
+        models_root = self.run_root / "resources" / "models"
+        target_root = models_root / alias
         if target_root.exists():
             raise ResourceToolError("Model alias already exists in this run.")
-        target_root.mkdir(parents=True)
+        staging_root = models_root / ".staging" / event_id
+        staging_root.mkdir(parents=True)
         deadline = time.monotonic() + self.download_timeout
         for item in files:
             relative = PurePosixPath(item["name"])
-            target = target_root.joinpath(*relative.parts)
+            target = staging_root.joinpath(*relative.parts)
             target.parent.mkdir(parents=True, exist_ok=True)
             partial = target.with_name(target.name + ".part")
             filename = "/".join(quote(part, safe="") for part in relative.parts)
             url = f"{_HF_FILES_URL}/{quote(repo, safe='/')}/resolve/{sha}/{filename}"
-            with urlopen(Request(url, headers={"User-Agent": "GeneralAlgorithmSuperAgent/1.0"}),
-                         timeout=self.request_timeout) as response:
-                file_size = 0
-                with partial.open("wb") as stream:
-                    while True:
-                        if time.monotonic() > deadline:
-                            raise ResourceToolError("Model download exceeded its time limit.")
-                        chunk = response.read(1024 * 1024)
-                        if not chunk:
-                            break
-                        file_size += len(chunk)
-                        self.downloaded_this_request += len(chunk)
-                        if downloaded_before + self.downloaded_this_request > self.max_bytes:
-                            raise ResourceToolError("Model download exceeded the run byte limit.")
-                        if item["size"] is not None and file_size > item["size"]:
-                            raise ResourceToolError("Model file exceeded its advertised size.")
-                        stream.write(chunk)
-                if item["size"] is not None and file_size != item["size"]:
-                    raise ResourceToolError("Model file size differs from repository metadata.")
+            self._download_file(url, partial, item["size"], deadline, downloaded_before)
             partial.rename(target)
+        if target_root.exists():
+            raise ResourceToolError("Model alias already exists in this run.")
+        staging_root.rename(target_root)
         return {"repo_id": repo, "requested_revision": revision, "resolved_revision": sha,
                 "alias": alias, "resource_path": target_root.relative_to(self.run_root).as_posix(),
                 "downloaded_bytes": self.downloaded_this_request, "files": [file["name"] for file in files[:40]]}
+
+    def _download_file(self, url: str, partial: Path, expected_size: int | None,
+                       deadline: float, downloaded_before: int) -> None:
+        for attempt in range(MAX_NETWORK_ATTEMPTS):
+            try:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise ResourceToolError("Model download exceeded its time limit.")
+                request = Request(url, headers={"User-Agent": "GeneralAlgorithmSuperAgent/1.0"})
+                self.network_attempts += 1
+                with urlopen(request, timeout=min(self.request_timeout, remaining)) as response:
+                    file_size = 0
+                    with partial.open("wb") as stream:
+                        while True:
+                            if time.monotonic() > deadline:
+                                raise ResourceToolError("Model download exceeded its time limit.")
+                            self._set_response_timeout(
+                                response, min(self.request_timeout, deadline - time.monotonic())
+                            )
+                            remaining_bytes = self.max_bytes - downloaded_before - self.downloaded_this_request
+                            chunk = response.read1(min(1024 * 1024, max(1, remaining_bytes + 1)))
+                            if not chunk:
+                                remaining_response_bytes = getattr(response, "length", None)
+                                if remaining_response_bytes is not None and remaining_response_bytes > 0:
+                                    raise ResourceRequestError(
+                                        "Model file response ended before its advertised size.",
+                                        "incomplete_download", True,
+                                    )
+                                break
+                            file_size += len(chunk)
+                            self.downloaded_this_request += len(chunk)
+                            if downloaded_before + self.downloaded_this_request > self.max_bytes:
+                                raise ResourceToolError("Model download exceeded the run byte limit.")
+                            if expected_size is not None and file_size > expected_size:
+                                raise ResourceToolError("Model file exceeded its advertised size.")
+                            stream.write(chunk)
+                if expected_size is not None and file_size != expected_size:
+                    raise ResourceRequestError("Model file size differs from repository metadata.",
+                                               "incomplete_download", True)
+                return
+            except ResourceRequestError as exc:
+                if not exc.retryable or attempt + 1 >= MAX_NETWORK_ATTEMPTS:
+                    raise
+                if not self._pause_before_retry(deadline):
+                    raise ResourceToolError("Model download exceeded its time limit.") from None
+            except _NETWORK_ERRORS as exc:
+                if isinstance(exc, IncompleteRead):
+                    self.downloaded_this_request += len(exc.partial)
+                    if downloaded_before + self.downloaded_this_request > self.max_bytes:
+                        raise ResourceToolError("Model download exceeded the run byte limit.") from None
+                failure = self._network_error(exc)
+                if not failure.retryable or attempt + 1 >= MAX_NETWORK_ATTEMPTS:
+                    raise failure from None
+                if not self._pause_before_retry(deadline):
+                    raise ResourceToolError("Model download exceeded its time limit.") from None
+
+    def _pause_before_retry(self, deadline: float | None = None) -> bool:
+        delay = RESOURCE_RETRY_DELAY_SECONDS
+        if deadline is not None:
+            remaining = deadline - time.monotonic()
+            if remaining <= delay:
+                return False
+        self.network_retries += 1
+        time.sleep(delay)
+        return True
+
+    @staticmethod
+    def _network_error(exc: Exception) -> ResourceRequestError:
+        status = exc.code if isinstance(exc, HTTPError) else None
+        retryable = status in _RETRYABLE_HTTP_STATUSES if status is not None else True
+        if isinstance(exc, HTTPError):
+            exc.close()
+        reason = f"HTTP {status}" if status is not None else type(exc).__name__
+        return ResourceRequestError(f"Network request failed ({reason}).",
+                                    "transient_network" if retryable else "http_error",
+                                    retryable, status)
+
+    @staticmethod
+    def _set_response_timeout(response: Any, seconds: float) -> None:
+        if seconds <= 0:
+            raise TimeoutError("Network response exceeded its total time limit.")
+        body = getattr(response, "fp", response)
+        raw_stream = getattr(body, "raw", None)
+        if raw_stream is None:
+            raw_stream = getattr(getattr(body, "fp", None), "raw", None)
+        sock = getattr(raw_stream, "_sock", None)
+        if sock is not None:
+            sock.settimeout(seconds)
 
     @staticmethod
     def _clean(value: Any, limit: int) -> str:
         return re.sub(r"\s+", " ", str(value or "")).strip()[:limit]
 
-    @staticmethod
-    def _json(url: str, timeout: int) -> Any:
+    def _json(self, url: str, timeout: int) -> Any:
         request = Request(url, headers={"User-Agent": "GeneralAlgorithmSuperAgent/1.0"})
-        with urlopen(request, timeout=timeout) as response:
-            return json.loads(response.read().decode("utf-8"))
+        deadline = time.monotonic() + timeout
+        for attempt in range(MAX_NETWORK_ATTEMPTS):
+            try:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise TimeoutError("Network request exceeded its total time limit.")
+                attempt_deadline = min(deadline, time.monotonic() + timeout)
+                self.network_attempts += 1
+                with urlopen(request, timeout=min(timeout, remaining)) as response:
+                    chunks = []
+                    while True:
+                        self._set_response_timeout(
+                            response, min(timeout, attempt_deadline - time.monotonic())
+                        )
+                        chunk = response.read1(65536)
+                        if not chunk:
+                            remaining_response_bytes = getattr(response, "length", None)
+                            if remaining_response_bytes is not None and remaining_response_bytes > 0:
+                                raise ResourceRequestError(
+                                    "Resource response ended before its advertised size.",
+                                    "incomplete_response", True,
+                                )
+                            break
+                        chunks.append(chunk)
+                    try:
+                        return json.loads(b"".join(chunks).decode("utf-8"))
+                    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+                        raise ResourceRequestError(
+                            "Resource service returned an incomplete or invalid JSON response.",
+                            "invalid_response", True,
+                        ) from exc
+            except ResourceRequestError as failure:
+                if not failure.retryable or attempt + 1 >= MAX_NETWORK_ATTEMPTS:
+                    raise
+                if not self._pause_before_retry(deadline):
+                    raise failure from None
+            except _NETWORK_ERRORS as exc:
+                failure = self._network_error(exc)
+                if not failure.retryable or attempt + 1 >= MAX_NETWORK_ATTEMPTS:
+                    raise failure from None
+                if not self._pause_before_retry(deadline):
+                    raise failure from None
 
     def _events(self) -> list[dict[str, Any]]:
         if not self.log_path.is_file():
