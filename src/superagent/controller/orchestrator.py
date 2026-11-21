@@ -316,7 +316,9 @@ def run_single_round(
     except ValueError:
         relative_run_directory = Path(os.path.relpath(run_root, root_for_relative_paths)).as_posix()
     base_result = {"run_id": run_id, "candidate_id": candidate_id, "call_id": call_id,
-                   "run_directory": relative_run_directory, "proposal": None}
+                   "run_directory": relative_run_directory, "proposal": None,
+                   "attempted_action": expected_action,
+                   "attempted_parent_candidate_id": parent["candidate_id"] if parent else None}
     if response.status not in {"success", "mock"}:
         result = {**base_result, "status": "model_call_error", "error_summary": getattr(response, "error", None)}
         logger.record_candidate_result(result)

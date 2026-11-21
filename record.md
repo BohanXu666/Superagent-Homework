@@ -63,3 +63,10 @@
 **决策：** 为联网资源失败提供有界恢复和可行动反馈。网络错误、提前结束或无法解析的响应，以及暂时性 HTTP 错误，针对每条 HTTP 请求最多重试一次；其他永久 HTTP 错误不重试。失败原因交给后续搜索轮次；候选在模型资源不可用时运行其提案生成的备选方法。总下载数、字节上限、模型费用、运行时限和每轮 LLM 调用数保持原约束。
 
 **对应执行：** 为检索和模型文件请求加入 HTTP 状态分类、一次瞬时错误重试及尝试/重试/下载字节日志；把分片读取中断的字节计入下载额度；模型文件先写入事件独立的暂存目录，仅完整下载后才发布到别名路径，失败暂存不阻止同别名再次尝试；为 JSON 响应和模型文件读取设置单调总截止时间，并将重试包含在既有的资源请求时限预留中；将成功与失败资源事件摘要传入下一轮上下文；提示词要求候选校验资源并提供备选方法；更新接口文档和 README。具体文件：src/superagent/tools/online_resources.py、src/superagent/llm/prompts.py、docs/interfaces.md、README.md、record.md。
+
+
+### 2026-11-21
+
+**决策：** Top-3 是有效候选前沿的最大宽度，不强制凑满。只将成功执行且取得验证指标的候选纳入排序；失败节点不占前沿名额，但在每条失败分支最多 5 次修复和总预算内保留为 debug 父节点。前沿少于 3 个时按实际数量扩展；没有有效候选时先尝试尚可执行的 debug，再生成新 draft。搜索结束仍无有效候选则记录为未完成，不读取测试集。初始 draft 数设为 8，其余费用、步数、时限和测试集访问约束保持不变。
+
+**对应执行：** 新增按验证指标、运行时间和生成顺序排序的有效候选列表；搜索策略从前 3 名中优先选择被尝试扩展次数较少的节点（包括无效提案），失败候选按每条分支最多 5 次的既有 debug 上限恢复，避免修复失败时无限沿分支追加 debug；无有效候选且没有待修复节点时继续 draft。将默认 initial_drafts 设为 8、beam_width 设为 3；更新循环说明。CLI 已在无选中方案时跳过最终化，保留该行为。候选结果同步记录 attempted_action 与 attempted_parent_candidate_id，使无效 debug 回复也计入分支上限。具体文件：configs/default.yaml、src/superagent/controller/search_policy.py、src/superagent/search/journal.py、src/superagent/controller/orchestrator.py、README.md、docs/interfaces.md、record.md。

@@ -145,7 +145,7 @@ python src/superagent/cli.py run --task-dir data/tasks/released/in_vehicle_coupo
 
 将任务目录替换为 `data/tasks/released/headlines_ctr` 可运行另一个发布任务。结果写入 `runs/local/<run_id>/`；CLI 只加载训练集和验证集，测试数据不进入本轮。
 
-完整运行使用 AIDE 风格的方案树循环：先生成多个 draft，有限次 debug 失败方案，再持续 improve 当前最佳有效方案。搜索停止后，程序自行选择验证集最佳候选，合并训练与验证数据重训一次，生成最终测试预测、格式检查和测试指标。测试集不会进入搜索提示词、候选比较或下一轮决策。
+完整运行使用 AIDE 风格的方案树循环：先生成 8 个 draft 根节点，对执行或验证失败方案进行 debug，每条失败分支最多修复 5 次，再从验证集排名前 3 的有效候选中轮流扩展探索较少的节点。Top-3 是最大宽度；有效候选不足 3 个时按实际数量继续搜索，失败节点不参与排名但可作为 debug 父节点。没有有效候选时，先修复尚有次数的失败节点，再在剩余预算内生成新 draft。搜索停止后，程序选择验证集最佳候选，合并训练与验证数据重训一次，并生成最终测试预测、格式检查和测试指标；若始终没有有效候选，则记录搜索未完成并跳过最终化，不读取测试集。测试集不会进入搜索提示词、候选比较或下一轮决策。
 
 \`\`\`powershell
 python src/superagent/cli.py search --client mock --task-dir data/tasks/released/in_vehicle_coupon_recommendation --time-limit-seconds 7200

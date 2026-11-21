@@ -16,15 +16,14 @@ def load_candidates(run_directory: str | Path) -> list[dict[str, Any]]:
     return records
 
 
-def best_candidate(records: list[dict[str, Any]], metric: dict[str, Any]) -> dict[str, Any] | None:
+def ranked_candidates(records: list[dict[str, Any]],
+                      metric: dict[str, Any]) -> list[dict[str, Any]]:
     valid = [
         record for record in records
         if record.get("execution_status") == "success"
         and record.get("validation_metric_value") is not None
         and record.get("solution_path")
     ]
-    if not valid:
-        return None
     maximize = metric.get("direction", "maximize") == "maximize"
     return sorted(
         valid,
@@ -33,5 +32,9 @@ def best_candidate(records: list[dict[str, Any]], metric: dict[str, Any]) -> dic
             float(record.get("runtime_seconds", float("inf"))),
             int(record.get("sequence", 0)),
         ),
-    )[0]
+    )
 
+
+def best_candidate(records: list[dict[str, Any]], metric: dict[str, Any]) -> dict[str, Any] | None:
+    ranked = ranked_candidates(records, metric)
+    return ranked[0] if ranked else None
