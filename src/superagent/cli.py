@@ -28,6 +28,7 @@ from superagent.data.loader import (
 )
 from superagent.finalization.predictor import finalize_candidate
 from superagent.llm.client import AIGCClient, MockLLMClient
+from superagent.execution.runner import candidate_time_limit
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -145,6 +146,8 @@ def _run(args: argparse.Namespace) -> int:
     defaults_path = PROJECT_ROOT / "configs" / "default.yaml"
     price_path = PROJECT_ROOT / "configs" / "model_prices.yaml"
     config = yaml.safe_load(defaults_path.read_text(encoding="utf-8")) or {}
+    if getattr(args, "search_strategy", None):
+        config["search_strategy"] = args.search_strategy
     if getattr(args, "time_limit_seconds", None):
         total_seconds = args.time_limit_seconds
         config["max_runtime_seconds"] = total_seconds
@@ -152,8 +155,10 @@ def _run(args: argparse.Namespace) -> int:
             int(config.get("finalization_reserve_seconds", 900)),
             max(int(config["candidate_timeout_seconds"]), total_seconds // 4),
         )
-    if getattr(args, "max_steps", None):
-        config["max_steps"] = args.max_steps
+    if getattr(args, "max_steps", None) is not None:
+        if args.max_steps < 0:
+            raise ValueError("max-steps must be non-negative; use 0 for no step limit.")
+        config["max_steps"] = args.max_steps or sys.maxsize
     if args.client == "aigc":
         api_config = yaml.safe_load((PROJECT_ROOT / "configs" / "aigc_api.yaml").read_text(encoding="utf-8")) or {}
         model = args.model or api_config["model"]
@@ -234,7 +239,7 @@ def _run(args: argparse.Namespace) -> int:
             result["final"] = finalize_candidate(
                 run_directory / search["selected_solution_path"],
                 run_directory, final_data, task_spec, args.prediction_column,
-                min(int(config["candidate_timeout_seconds"]), remaining),
+                min(candidate_time_limit(config, search.get("selected_resources")), remaining),
             )
         success = search["selected_solution_path"] is not None and result["final"]["status"] == "success"
     else:
@@ -256,6 +261,8 @@ def main(argv: list[str] | None = None) -> int:
         run.add_argument("--client", choices=("mock", "aigc"), default="mock",
                          help="mock is free and default; aigc sends paid requests using AIGC_API_KEY.")
         run.add_argument("--model", help="School API model name; must have a price entry in model_prices.yaml.")
+        run.add_argument("--search-strategy", choices=("legacy", "adaptive"),
+                         help="adaptive uses direction memory and bounded research; legacy reproduces init8 Top-3.")
         run.add_argument("--task-dir", required=True, help="Released task directory.")
         run.add_argument("--task-id", help="Logging identifier only; it does not select a solution.")
         run.add_argument("--task-description", help="Optional task text; test-specific sentences are filtered out.")
@@ -268,7 +275,7 @@ def main(argv: list[str] | None = None) -> int:
         if name == "search":
             run.add_argument("--time-limit-seconds", type=int,
                              help="Total run limit including finalization; defaults to 7200.")
-            run.add_argument("--max-steps", type=int, help="Override the configured maximum candidate count.")
+            run.add_argument("--max-steps", type=int, help="Maximum candidate count; 0 removes the step limit.")
             run.add_argument("--prediction-column", default="prediction",
                              help="Single output column name for final predictions.csv.")
             run.add_argument("--resume", action="store_true",

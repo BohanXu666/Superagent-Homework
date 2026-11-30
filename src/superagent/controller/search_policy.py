@@ -27,6 +27,9 @@ def _debug_branch_root(record: dict[str, Any],
 
 def choose_next_action(records: list[dict[str, Any]], metric: dict[str, Any],
                        config: dict[str, Any]) -> SearchDecision:
+    if config.get("search_strategy") == "adaptive":
+        from superagent.controller.adaptive_policy import choose_adaptive_action
+        return choose_adaptive_action(records, metric, config)
     max_steps = int(config.get("max_steps", 12))
     if len(records) >= max_steps:
         return SearchDecision("stop", None, "max_steps_reached")

@@ -105,6 +105,13 @@ class ExperimentProposal:
     change_summary: str
     code: str
     resource_requests: list[dict[str, Any]] = field(default_factory=list)
+    direction: dict[str, str] | None = None
+
+
+@dataclass(frozen=True)
+class ResearchRequest:
+    action: Literal["research"]
+    resource_requests: list[dict[str, Any]]
 
 
 @dataclass(frozen=True)
@@ -121,6 +128,7 @@ class LLMResponse:
     status: str = "success"
     usage: ModelUsage | None = None
     error: str | None = None
+    finish_reason: str | None = None
 
 
 @dataclass(frozen=True)

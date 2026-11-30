@@ -9,13 +9,13 @@ from http.client import IncompleteRead
 from pathlib import Path, PurePosixPath
 from typing import Any
 from urllib.error import HTTPError, URLError
-from urllib.parse import quote, urlencode
+from urllib.parse import quote, urlencode, urlsplit
 from urllib.request import Request, urlopen
 
 _CROSSREF_URL = "https://api.crossref.org/works"
 _HF_API_URL = "https://huggingface.co/api"
 _HF_FILES_URL = "https://huggingface.co"
-_WEIGHT_SUFFIXES = {".safetensors", ".onnx", ".tflite"}
+_WEIGHT_SUFFIXES = {".safetensors", ".bin", ".onnx", ".tflite"}
 _ALLOWED_SUFFIXES = _WEIGHT_SUFFIXES | {".json", ".txt", ".model", ".vocab", ".merges", ".tiktoken"}
 _REPO_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,95}/[A-Za-z0-9][A-Za-z0-9._-]{0,95}$")
 _SHA_RE = re.compile(r"^[0-9a-fA-F]{40,64}$")
@@ -65,7 +65,7 @@ class OnlineResourceTools:
         history, available = [], {}
         for event in self._events():
             kind, status = event.get("kind"), event.get("status")
-            if kind not in {"paper_search", "model_search", "model_download"}:
+            if kind not in {"paper_search", "model_search", "model_download", "reference_read"}:
                 continue
             request = event.get("request", {})
             entry = {key: event.get(key) for key in (
@@ -75,6 +75,10 @@ class OnlineResourceTools:
                 entry["query"] = event.get("query") or request.get("query")
                 if status == "success":
                     entry["results"] = event.get("results", [])
+            elif kind == "reference_read":
+                entry["url"] = request.get("url")
+                if status == "success":
+                    entry.update(text=event.get("text"), truncated=event.get("truncated"))
             else:
                 entry.update({key: event.get(key, request.get(key)) for key in (
                     "repo_id", "alias", "resolved_revision", "files",
@@ -108,6 +112,8 @@ class OnlineResourceTools:
                     event.update(self._paper_search(request))
                 elif request["kind"] == "model_search":
                     event.update(self._model_search(request))
+                elif request["kind"] == "reference_read":
+                    event.update(self._reference_read(request))
                 else:
                     event.update(self._download(request, event["event_id"]))
                 event["status"] = "success"
@@ -159,6 +165,42 @@ class OnlineResourceTools:
                             "downloads": item.get("downloads"), "gated": bool(item.get("gated"))})
         return {"query": self._clean(request["query"], 200), "results": results}
 
+    def _reference_read(self, request: dict[str, Any]) -> dict[str, Any]:
+        url = request["url"]
+        parsed = urlsplit(url)
+        if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password:
+            raise ResourceToolError("Reference URL must be public HTTPS without embedded credentials.")
+        deadline = time.monotonic() + self.request_timeout
+        for attempt in range(MAX_NETWORK_ATTEMPTS):
+            try:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise TimeoutError("Reference read exceeded its time limit.")
+                self.network_attempts += 1
+                with urlopen(Request(url, headers={"User-Agent": "GeneralAlgorithmSuperAgent/1.0"}), timeout=remaining) as response:
+                    content_type = response.headers.get("Content-Type", "")
+                    if "pdf" in content_type or "octet-stream" in content_type:
+                        raise ResourceToolError("Read a paper's HTML/abstract or a raw text implementation URL.")
+                    body = bytearray()
+                    while len(body) < 262145:
+                        self._set_response_timeout(response, deadline - time.monotonic())
+                        chunk = response.read1(min(65536, 262145 - len(body)))
+                        if not chunk:
+                            break
+                        body.extend(chunk)
+                    self.downloaded_this_request += len(body)
+                text = body[:262144].decode("utf-8", errors="replace")
+                if "html" in content_type:
+                    text = re.sub(r"<(script|style)\b[^>]*>.*?</\1>", "", text, flags=re.S | re.I)
+                    text = unescape(re.sub(r"<[^>]+>", " ", text))
+                    text = re.sub(r"[ \t]+", " ", text)
+                limit = min(12000, max(1, int(request["max_chars"])))
+                return {"url": url, "text": text[:limit], "truncated": len(body) > 262144 or len(text) > limit}
+            except _NETWORK_ERRORS as exc:
+                failure = self._network_error(exc)
+                if not failure.retryable or attempt + 1 >= MAX_NETWORK_ATTEMPTS or not self._pause_before_retry(deadline):
+                    raise failure from None
+
     def _download(self, request: dict[str, Any], event_id: str) -> dict[str, Any]:
         repo, alias, revision = request["repo_id"].strip(), request["alias"], request.get("revision", "main")
         if not _REPO_RE.fullmatch(repo) or not alias or any(char not in _ALIAS_CHARS for char in alias):
@@ -176,10 +218,18 @@ class OnlineResourceTools:
         sha = info.get("sha", "")
         if not isinstance(sha, str) or not _SHA_RE.fullmatch(sha):
             raise ResourceToolError("Model repository did not provide a pinned commit revision.")
+        siblings = info.get("siblings", [])
+        supported = [item for item in siblings if isinstance(item.get("rfilename"), str) and (
+            Path(item["rfilename"]).suffix.lower() != ".bin"
+            or re.fullmatch(r"pytorch_model(?:-\d+-of-\d+)?\.bin", PurePosixPath(item["rfilename"]).name))]
+        weight_format = next((suffix for suffix in (".safetensors", ".bin", ".onnx", ".tflite")
+                              if any(Path(item["rfilename"]).suffix.lower() == suffix for item in supported)), None)
         files, has_weights, known_size = [], False, 0
-        for sibling in info.get("siblings", []):
+        for sibling in supported:
             name = sibling.get("rfilename", "")
             if not isinstance(name, str) or chr(92) in name or Path(name).suffix.lower() not in _ALLOWED_SUFFIXES:
+                continue
+            if Path(name).suffix.lower() in _WEIGHT_SUFFIXES and Path(name).suffix.lower() != weight_format:
                 continue
             relative = PurePosixPath(name)
             if relative.is_absolute() or any(part in {"", ".", ".."} for part in relative.parts):

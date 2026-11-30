@@ -70,3 +70,27 @@
 **决策：** Top-3 是有效候选前沿的最大宽度，不强制凑满。只将成功执行且取得验证指标的候选纳入排序；失败节点不占前沿名额，但在每条失败分支最多 5 次修复和总预算内保留为 debug 父节点。前沿少于 3 个时按实际数量扩展；没有有效候选时先尝试尚可执行的 debug，再生成新 draft。搜索结束仍无有效候选则记录为未完成，不读取测试集。初始 draft 数设为 8，其余费用、步数、时限和测试集访问约束保持不变。
 
 **对应执行：** 新增按验证指标、运行时间和生成顺序排序的有效候选列表；搜索策略从前 3 名中优先选择被尝试扩展次数较少的节点（包括无效提案），失败候选按每条分支最多 5 次的既有 debug 上限恢复，避免修复失败时无限沿分支追加 debug；无有效候选且没有待修复节点时继续 draft。将默认 initial_drafts 设为 8、beam_width 设为 3；更新循环说明。CLI 已在无选中方案时跳过最终化，保留该行为。候选结果同步记录 attempted_action 与 attempted_parent_candidate_id，使无效 debug 回复也计入分支上限。具体文件：configs/default.yaml、src/superagent/controller/search_policy.py、src/superagent/search/journal.py、src/superagent/controller/orchestrator.py、README.md、docs/interfaces.md、record.md。
+
+### 2026-11-30
+
+**决策：** 在当前分支同时启用五项实验改进：按方向判断停滞并平衡 debug、保持初始方向与 Top-3 多样性、积累结构化实验经验、计算验证错误诊断、允许先读取联网结果再生成候选代码。保留 legacy 策略用于复现，使用两个发布任务各 20 步的 Mock 流程检查后提供每任务 24 小时的服务器运行入口。
+
+**对应执行：** 增加 adaptive 方向调度、从日志重建的方向经验和确定性的验证诊断；扩展提案方向描述与 research 工具请求；同一候选的每次模型请求分别记录并累计费用，控制工具轮数、请求数、时间预留与未知用量停止；增加策略选择和解除步数限制的入口，保存运行配置并限制恢复时改变策略设置。更新接口、README、服务器运行说明和 Mock 回归检查。相关文件：configs/default.yaml；src/superagent/contracts.py；src/superagent/controller/adaptive_policy.py、search_policy.py、orchestrator.py；src/superagent/search/experiment_memory.py；src/superagent/evaluation/diagnostics.py；src/superagent/llm/prompts.py、client.py；src/superagent/cli.py；tests/test_adaptive_search.py；docs/interfaces.md、server-run.md；README.md；record.md。
+
+**运行参数：** 默认采用 adaptive；direction_patience=5、max_consecutive_debug=2、diversification_cooldown=3、max_research_rounds=2、adaptive_max_output_tokens=32768。新增 --search-strategy 选择新旧策略，--max-steps 0 解除步数限制。新增长程记忆采用保守输入费用预检，adaptive 使用明确的 32768 输出上限；legacy 保留服务端默认输出设置。API 测试断言按既有“不显式限制输出、最多 5 次尝试”行为对齐。
+
+**数据约定：** 验证预测的保存、文件校验和父子对比统一保留字符串标签的字面值，包括前导零与合法的 NA 标签。相关文件：src/superagent/tools/prediction_validator.py；tests/test_single_round.py；tests/test_aigc_client.py。
+
+**验证：** 两个发布任务分别通过 CLI 完成 20 步 Mock 搜索，各为 8 次 draft 和 12 次 improve，40 个候选全部执行与评分成功；最终预测分别为 2537 行、3232 行并通过格式检查。工具调用使用受控 stub 检查先读取结果再生成代码、资源次数上限、逐调用计费和用量未知停止；本地未调用真实模型或公网资源，不产生 API 费用。一个审查子 agent 完成复审。Mock 产物位于 runs/local/adaptive_cli_task1_20261130、runs/local/adaptive_cli_task2_20261130；自动检查产物位于 runs/tmp，均已被 .gitignore 忽略。
+
+**检查结果：** 本地回归检查 40 项通过、1 项因平台条件跳过；git diff --check 通过。使用现有 D:/anaconda/python.exe（Python 3.13.9），未安装额外依赖。代码与文档的密钥模式检查未发现真实凭据，API Key 未写入项目。
+
+### 2026-11-30
+
+**决策：** 继续使用当前分支的五项自适应搜索改进，主动联网研究通用方法、文档、公开实现与预训练模型，允许直接复用成熟库。取消默认显式输出上限；对实际用量已知的长度截断采用有限恢复。XGBoost、DeBERTa 等由 Agent 根据开发输入与验证证据自主选择，不建立任务名对应的专用工具。
+
+**对应执行：** 删除 adaptive 的强制输出上限，默认省略 max_tokens/max_completion_tokens；价格元数据补充模型上下文容量，仅用于保守费用预留，价格不变。客户端记录 finish_reason 和截断部分文本；每候选最多恢复 2 次并完整计费，恢复耗尽后可继续下一候选，未知用量仍停止。新增 reference_read，支持公开方法文档/源码文本读取；增加通用预训练运行库、标准 PyTorch .bin 与 SentencePiece 文件支持，优先 safetensors，离线加载并限制为权重；增加资源候选及最终化的 1800 秒执行时限与对应时间预留。服务器路径更新为 ~/ppai/ppai_project。相关文件：configs/default.yaml、model_prices.yaml、optional_dependencies.yaml；requirements-pretrained.txt；src/superagent/contracts.py、llm/client.py、llm/prompts.py、tools/online_resources.py、controller/orchestrator.py、execution/runner.py、cli.py；tests/test_online_methods.py 及既有测试；README.md、docs/interfaces.md、docs/server-run.md、record.md。
+
+**参数：** max_output_tokens=null 使用服务端默认；max_output_recoveries=2 控制每候选长度截断恢复次数；pretrained_candidate_timeout_seconds=1800 控制带模型资源候选及最终化执行时限。context_window_tokens 为学校模型表对应的预算预留元数据，不作为请求输出限制。
+
+**验证：** 本轮模型输出、资料读取和权重格式检查通过；合并回归共 49 项通过、1 项因平台条件跳过，包含两个发布任务各 20 步 Mock 搜索。审查子 agent 复审通过。检查覆盖默认请求不发送输出上限、已知用量截断的费用与恢复上限、未知用量停止、参考文本读取、.bin/SentencePiece 文件选择、safetensors 优先以及首次下载前的最终化预留。未调用真实 LLM，未实际下载、加载或训练大型预训练模型；真实准确率需服务器实验验证。测试产物位于 runs/tmp/online_methods_*，不纳入 Git。

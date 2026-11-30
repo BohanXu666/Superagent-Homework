@@ -226,7 +226,7 @@ $$
 
 “连续若干轮无提升后停止”可作为后续调优项；初版先由硬停止条件保障费用和时间边界。存在多个同分候选时，先选验证运行时间较短者；仍相同时选择较早生成的候选，保证选择规则确定。
 
-### AIDE 风格循环
+### AIDE 风格循环（`--search-strategy legacy`）
 
 完整运行以候选方案树为搜索状态。控制器先产生 8 个 draft 根节点；随后对尚有修复次数的执行或验证失败节点安排 debug；每条失败分支最多修复 max_debug_attempts 次，默认值为 5。Top-3 表示最多保留 3 个验证有效候选作为扩展前沿；有效候选不足 3 个时，前沿按实际数量收缩，失败候选不参与排名但可作为 debug 父节点。每次 improve 从前沿中选择已扩展次数最少的候选；次数相同时按验证指标、运行时间和生成顺序优先。没有有效候选时，先 debug 尚可修复的失败节点；没有待修复节点时，在剩余预算内生成新 draft。控制器只将树的候选编号、动作、验证指标、耗时和错误摘要传入下一轮，并且只附上被选父节点的完整代码。
 
@@ -295,7 +295,7 @@ runs/<run_id>/
 - CandidateRunner 只向候选代码传递 task_description、problem_type、modality、class_labels、metric 和已下载模型资源别名；模型资源目录在本轮运行内只读。完整任务清单中的 split 路径、测试标签及 task_id 不会进入候选进程。
 - 验证评分器只计算 validation 指标，支持 accuracy、balanced_accuracy、F1、precision、recall、ROC-AUC 和 log loss；不支持的指标会明确报错。预测 CSV 的列名和允许类别必须通过 OutputSpec 显式提供，检查器校验列名、行数、空值和类别值。
 - ModelCallRecord 按实际 token 数和配置中的官方标准单价计算费用；正式模型调用前，model_prices.yaml 必须填入课程指定日期的官方价格。
-- 单轮阶段只发起一次模型提案请求；提案无效、调用失败或候选失败时记录原因并结束，不自动修复或重试。CLI 默认使用不计费的 Mock 客户端；`--client aigc` 使用学校 AIGC V2 Chat Completions 接口，读取 `AIGC_API_KEY`，不记录请求头或密钥。
+- `legacy` 单轮阶段只发起一次模型提案请求；提案无效、调用失败或候选失败时记录原因并结束，不自动修复或重试。CLI 默认使用不计费的 Mock 客户端；`--client aigc` 使用学校 AIGC V2 Chat Completions 接口，读取 `AIGC_API_KEY`，不记录请求头或密钥。
 - 学校 AIGC 客户端设置请求超时和最大输出 token；成功响应必须报告 `usage.prompt_tokens` 与 `usage.completion_tokens`（或对应 input/output 字段），否则记录未知用量并停止候选执行。
 - 构造 LLMContext 时仅包含任务说明、训练/验证摘要、候选接口、工具说明、历史摘要、可用资源和预算；任务标识及测试集路径、特征、标签不进入上下文。历史非空时只附带控制器选定的一个父候选代码。
 - 控制程序可按提案请求检索通用论文与公开模型；每轮最多两个资源请求，每次运行最多下载两个模型且总量不超过 2 GiB。仅访问 Crossref 与 Hugging Face 公共模型仓库，模型固定到解析出的提交版本，且只下载权重和配置数据。候选进程不联网、不执行下载仓库内的代码，模型目录只读。
@@ -305,12 +305,85 @@ runs/<run_id>/
 
 ## 14. 通用联网资源
 
-ExperimentProposal 增加 resource_requests，支持通用 Crossref 文献检索、Hugging Face 公共模型检索和模型下载。请求与结果写入 runs/<run_id>/logs/resource_events.jsonl，模型文件放在 runs/<run_id>/resources/models/<alias>/。检索词用于方法与通用模型，不用于查找课程任务或数据集的现成专用解法；外部摘要作为不可信参考资料处理。
+ExperimentProposal 增加 resource_requests，支持通用 Crossref 文献检索、Hugging Face 公共模型检索和模型下载，以及公开方法文档/实现的 HTTPS 文本读取。请求与结果写入 runs/<run_id>/logs/resource_events.jsonl，模型文件放在 runs/<run_id>/resources/models/<alias>/。检索词用于方法与通用模型，不用于查找课程任务或数据集的现成专用解法；外部摘要作为不可信参考资料处理。
 
-默认每轮最多两个请求、每次搜索最多五条结果、每次运行最多下载两个模型且总量不超过 2 GiB。搜索超时为 20 秒，单个模型下载总时限为 300 秒。网络超时、连接中断、响应体提前结束、无法解析的 JSON 响应及 HTTP 429/5xx 等错误会针对每条 HTTP 请求最多尝试两次；其他永久 HTTP 错误不重试。模型文件先下载到 `resources/models/.staging/<event_id>/`，全部完成后才移动到别名目录，失败的暂存文件不提供给候选，也不会阻止后续事件用同一别名重试。下载仅限公开且非 gated 仓库，固定到解析出的提交版本，只保存 safetensors、ONNX、TFLite 权重和 JSON/文本/分词器配置，不下载或执行仓库代码。候选进程仍禁止联网、启动子进程或自行安装软件，模型资源只读。
+默认每轮最多两个请求、每次搜索最多五条结果、每次运行最多下载两个模型且总量不超过 2 GiB。搜索超时为 20 秒，单个模型下载总时限为 300 秒。网络超时、连接中断、响应体提前结束、无法解析的 JSON 响应及 HTTP 429/5xx 等错误会针对每条 HTTP 请求最多尝试两次；其他永久 HTTP 错误不重试。模型文件先下载到 `resources/models/.staging/<event_id>/`，全部完成后才移动到别名目录，失败的暂存文件不提供给候选，也不会阻止后续事件用同一别名重试。下载仅限公开且非 gated 仓库，固定到解析出的提交版本，优先保存 safetensors；缺少该格式时支持标准 pytorch_model.bin 及其分片，再考虑 ONNX/TFLite，保留 JSON/文本/SentencePiece 分词器配置，不下载或执行仓库代码。候选进程仍禁止联网、启动子进程或自行安装软件，模型资源只读。
 
-`resource_events.jsonl` 每条记录包含状态、网络尝试数、重试数和下载字节数；失败时还包含错误类别、是否属于可重试错误及 HTTP 状态。最近的成功与失败事件会进入后续搜索轮次的 `workspace_contract.resource_history`，控制器不为资源失败额外调用 LLM。请求模型的候选必须检查资源别名和文件是否可用，并提供本候选生成的备选方法。
+`resource_events.jsonl` 每条记录包含状态、网络尝试数、重试数和下载字节数；失败时还包含错误类别、是否属于可重试错误及 HTTP 状态。最近的成功与失败事件会进入后续搜索轮次的 `workspace_contract.resource_history`，`legacy` 控制器不为资源失败额外调用 LLM；`adaptive` 可在本轮受限检索循环内读取失败原因后决定备选方案。请求模型的候选必须检查资源别名和文件是否可用，并提供本候选生成的备选方法。
 
 论文检索与模型检索分别使用 `{"kind":"paper_search","query":"general text embeddings","limit":5}` 和 `{"kind":"model_search","query":"general text embedding model","limit":5}`；下载使用 `{"kind":"model_download","repo_id":"organization/model","alias":"encoder"}`，`revision` 可选。下载只提供权重与配置文件；候选能否加载模型，取决于运行环境中是否已有相应推理库或该库已列入可选依赖清单。
 
-检索结果和失败原因从下一轮开始提供给 LLM；下载资源可由当前候选按 task_spec.resources 中的别名使用。获选候选记录使用的资源映射，最终化沿用同一组资源。公开检索和下载不增加 LLM 调用，但耗时计入总运行时限。
+`legacy` 检索结果和失败原因从下一轮开始提供给 LLM；下载资源可由当前候选按 task_spec.resources 中的别名使用。获选候选记录使用的资源映射，最终化沿用同一组资源。公开检索和下载不增加 LLM 调用，但耗时计入总运行时限。
+
+## 15. 自适应方向搜索（默认 `adaptive`）
+
+统一入口通过 `--search-strategy adaptive|legacy` 选择策略。默认 `adaptive`，`legacy` 保留原 init8 节点 Top-3 调度。正式比较使用独立运行目录；不可在同一运行目录恢复时切换策略或方向调度设置。
+
+### 提案与方向
+
+`adaptive` 的最终 `ExperimentProposal` 在原六个字段外必须包含：
+
+```json
+{"direction": {"family": "模型方法族", "representation": "特征表示"}}
+```
+
+由 LLM 根据当前开发输入自主命名并保持术语一致；同一方法调整超参数不构成新方向。控制器将两项转为小写并规范空格/标点，作为方向标识；相同标识的 draft 会被拒绝并记录一次失败步骤，不执行代码。debug/improve 继承父方案的方向；改换方法或表示应使用 draft。此校验只检查结构化描述，无法证明代码语义完全不同；模型仍须结合已有方向和经验判断实质差异。
+
+### 调度
+
+先收集 8 个通过提案校验的 draft；候选执行失败仍计入这 8 个。有效候选按课程主指标、执行耗时、生成顺序排名；每个方向只取最佳候选，再取最多 3 个不同方向作为扩展前沿，按该方向已尝试的 improve 次数选择扩展较少者。全局历史候选持续保留，最终选优仍在全部有效候选中进行。
+
+同一方向的有效实验若未超过该方向历史最佳，连续无提升计数加一；刷新最佳时清零。默认连续 5 次无提升视为停滞。起草新方向后重开所有方向的观察窗口，历史最佳和实验经验继续保留；至少完成 3 个成功的 improve 后才能再次因停滞触发 draft。其他未停滞的前沿方向优先获得 improve；全部停滞时仍允许 improve，以避免在冷却期间反复 draft。
+
+debug 只处理保存了代码的执行、超时、预测校验或评分失败节点，默认每失败分支最多尝试 5 次。已成功修复的旧失败节点不再重复修复；无效 debug 回复计入次数但不会使原失败代码消失。有有效候选时连续 debug 最多 2 轮，随后让出一次探索机会；没有有效候选时优先在上限内恢复可运行方案。
+
+### 经验与验证反馈
+
+`direction_memory.json` 由候选日志确定性重建，记录方向、尝试次数、最佳结果、无提升计数和近期实验的假设、改动、实际结果及错误。结果区分刷新最佳、没有提升和执行失败；失败不构成整个方向无效的结论。LLM 接收前沿/父方向及最近 16 个方向的详细经验，另附最多 64 个近期方向描述；完整记录保留在文件中。
+
+候选新增 `direction`、`direction_id`、`model_call_ids`、`validation_predictions_path`、`validation_diagnostics_path`、`diagnostics` 字段。`validation_diagnostics.json` 由程序计算验证集混淆矩阵、类别召回率、预测类别数量；有父方案验证预测时，增加改对、改错和预测不同的样本数量。诊断只用于实验分析，不替代课程指标，不包含测试结果或原始错误样本。
+
+### 受限检索循环
+
+需要外部信息时，LLM 可先返回：
+
+```json
+{"action":"research","resource_requests":[{"kind":"paper_search","query":"general classification methods","limit":3}]}
+```
+
+控制器校验并执行请求，把成功或失败结果送回同一候选的下一次模型调用，允许继续检索/下载或提交完整代码。每候选默认最多 2 个工具轮次、累计最多 2 个资源请求，最终代码请求计入同一候选；无截断恢复时单候选最多 3 次模型调用；全候选另允许最多 2 次已知用量的截断恢复调用。最终提案若带资源请求，也先执行工具并重新请求代码，确保代码可依据本轮结果生成。重复请求、超过轮数或请求数会被拒绝。达到上限时模型须选择已有资源或本地备选方法。
+
+每次模型调用独立保存请求/回复、实际 token 和费用，全部累加至同一任务的人民币 20 元预算；未知用量立即停止。adaptive 以输入 UTF-8 字节数加消息开销和配置预留值两者中的较大值做保守费用预检，实际记账仍只使用返回的 token 数。默认 `max_output_tokens: null`，不发送 `max_tokens` 或 `max_completion_tokens`，采用服务端默认输出额度。未设置显式输出限制时，adaptive 用 model_prices.yaml 中的 `context_window_tokens` 作为输出费用的保守预留上界，不将该值发给 API；每轮实际费用仅使用 API 返回的 token 用量。预留不足时会在实际花满 20 元前停止。工具失败无论是否恢复都保存资源事件。模型调用、检索、下载及候选执行均受总时间和最终化预留约束。`run_config.json` 保存实际运行配置；检索不增加候选步数，但会增加模型调用数和费用。
+
+### 参数
+
+| 参数 | 默认值 | 作用 |
+|---|---:|---|
+| `search_strategy` / `--search-strategy` | `adaptive` | 自适应方向搜索；`legacy` 为原调度 |
+| `direction_patience` | 5 | 同方向连续有效实验无提升的窗口 |
+| `max_consecutive_debug` | 2 | 有有效方案时连续 debug 上限 |
+| `diversification_cooldown` | 3 | 新 draft 后再次停滞换方向前须完成的成功 improve 数 |
+| `max_research_rounds` | 2 | 每候选最多工具轮次，另有一次最终代码调用 |
+| `max_output_recoveries` | 2 | 每候选已知用量的输出截断恢复次数 |
+| `pretrained_candidate_timeout_seconds` | 1800 | 使用下载模型资源的候选执行与最终化时限，受总剩余时间约束 |
+| `--max-steps` | 配置值 20 | 候选步数上限；0 表示只按时间、费用等条件截止 |
+
+初始化 8 个方向、Top-3 宽度、每分支 5 次修复、每轮资源上限、主指标和测试集访问规则继续沿用既定约束。20 步 Mock 检查仅验证控制流程与代码执行；合成方向和重复基线代码不代表真实方法多样性或准确率提升。
+
+## 16. 已有方法、预训练模型与输出恢复
+
+LLM 应在尚无相关参考时主动研究通用方法，在方向停滞时查找更有依据的替代方法；可直接使用成熟库和公开方法实现。XGBoost/LightGBM/CatBoost、DeBERTa 等仅作为通用方法示例，不按任务名触发固定方案，不获取测试标签、数据集专用答案或现成预测。
+
+新增资源请求：
+
+```json
+{"kind":"reference_read","url":"https://example.org/general-method","max_chars":8000}
+```
+
+读取公开文档、论文 HTML/摘要或原始代码文本；每次最多读取 256 KiB、返回最多 12000 字符，结果和 URL 写入资源日志并进入本轮后续提示。外部文字仅作参考，工具不执行源码。它与论文检索、模型检索/下载共用每候选 2 个请求、每运行 30 个请求的限制。研究和最终提案都继续由同一个 Agent 自主完成。
+
+可选运行库清单增加 Torch 2.6.0、Transformers 4.51.3、SentencePiece 0.2.0、Accelerate 1.6.0、Safetensors 0.5.3、Protobuf 5.29.4；基础环境可通过 requirements-pretrained.txt 提前安装，并同时准备 XGBoost。原有其他库继续按需安装。模型下载支持标准 PyTorch .bin 权重，优先选择同仓库 safetensors，避免同时下载重复格式。候选使用本地资源别名加载模型，启用离线模式，Torch 强制 weights_only，缓存位于候选临时工作目录；不加载远程仓库 Python 代码。LLM 根据实际时间和硬件选择冻结表示或微调，不保证每个模型都可在现有硬件及时限内训练完成。
+
+携带模型资源的 adaptive 候选默认最多运行 1800 秒，普通候选为 300 秒；最终训练采用与获选候选匹配的时限。模型资源进入候选记录后，搜索同步扩大最终化预留；模型下载前也检查执行与最终化所需的时间。legacy 保留普通候选时限。
+
+客户端将 `finish_reason=length` 明确标记为截断，保留已返回的部分文本和实际用量，禁止执行不完整提案。adaptive 每候选默认最多恢复 2 次，并反馈要求精简方案、使用成熟库；各次调用分别记账。超过恢复次数，候选记为 model_output_truncated，控制器可以继续下一候选；这类失败不作为 debug 父节点。用量不可得仍立即停止后续调用，其他模型调用错误沿用原停止规则。服务端自身的输出/上下文限制仍然存在。

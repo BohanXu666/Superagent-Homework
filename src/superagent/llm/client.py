@@ -14,7 +14,7 @@ from superagent.contracts import LLMResponse
 class ModelClient(Protocol):
     billable: bool
 
-    def complete(self, request: dict[str, str], model: str) -> LLMResponse:
+    def complete(self, request: dict[str, Any], model: str) -> LLMResponse:
         """Return one structured proposal response."""
 
 
@@ -27,13 +27,14 @@ class MockLLMClient:
         self.response_content = response_content
         self.calls = 0
 
-    def complete(self, request: dict[str, str], model: str) -> LLMResponse:
+    def complete(self, request: dict[str, Any], model: str) -> LLMResponse:
         self.calls += 1
         context = json.loads(request["user"])
         parent = context["workspace_contract"].get("parent_candidate")
         if parent and parent.get("solution_code"):
             code = parent["solution_code"]
             action = "debug" if parent["execution_status"] in {"error", "timeout"} else "improve"
+            action = context["workspace_contract"].get("requested_action", action)
             parent_id = parent["candidate_id"]
             hypothesis = "Use the parent solution as a controlled starting point for the next experiment."
             change = "Retain the selected parent implementation in this mock proposal."
@@ -49,9 +50,14 @@ class MockLLMClient:
             action, parent_id = "draft", None
             hypothesis = "A majority-class baseline provides a deterministic reference for validation."
             change = "Create a simple baseline using only the supplied training labels."
+        direction = (parent or {}).get("direction") or {
+            "family": f"mock_majority_fixture_{context['workspace_contract'].get('draft_index', 1)}",
+            "representation": "training_label_counts",
+        }
         content = self.response_content or json.dumps(
             {"action": action, "parent_candidate_id": parent_id, "hypothesis": hypothesis,
-             "change_summary": change, "code": code, "resource_requests": []}, ensure_ascii=False,
+             "change_summary": change, "code": code, "resource_requests": [],
+             "direction": direction}, ensure_ascii=False,
         )
         return LLMResponse(content, "mock", "deterministic-mock", status="mock")
 
@@ -95,7 +101,7 @@ class AIGCClient:
             return code
         return None
 
-    def complete(self, request: dict[str, str], model: str) -> LLMResponse:
+    def complete(self, request: dict[str, Any], model: str) -> LLMResponse:
         api_key = os.environ.get(self.api_key_env)
         if not api_key:
             raise RuntimeError(f"Environment variable {self.api_key_env} is no longer set.")
@@ -107,8 +113,9 @@ class AIGCClient:
             ],
             "temperature": 0.2,
         }
-        if self.max_output_tokens is not None:
-            payload["max_tokens"] = self.max_output_tokens
+        output_limit = request.get("max_output_tokens", self.max_output_tokens)
+        if output_limit is not None:
+            payload["max_tokens"] = output_limit
         body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
         response_payload = None
         last_error = None
@@ -155,6 +162,7 @@ class AIGCClient:
             return LLMResponse("", self.provider, str(response_payload.get("model", model)), status="error",
                                usage=usage, error="AIGC API response contained no choices.")
         choice = choices[0]
+        finish_reason = choice.get("finish_reason")
         message = choice.get("message", {})
         raw_content = message.get("content") if isinstance(message, dict) else None
         if isinstance(raw_content, str):
@@ -166,6 +174,10 @@ class AIGCClient:
             content = "".join(text_blocks) if text_blocks else None
         else:
             content = None
+        if finish_reason == "length":
+            return LLMResponse(content or "", self.provider, str(response_payload.get("model", model)), status="error",
+                               usage=usage, error="AIGC API output was truncated (finish_reason=length).",
+                               finish_reason="length")
         if content is None:
             finish_reason = choice.get("finish_reason")
             details = f"content_type={type(raw_content).__name__}"
@@ -174,4 +186,4 @@ class AIGCClient:
             return LLMResponse("", self.provider, str(response_payload.get("model", model)), status="error",
                                usage=usage, error=f"AIGC API response contained no text content ({details}).")
         return LLMResponse(content, self.provider, str(response_payload.get("model", model)),
-                           status="success", usage=usage)
+                           status="success", usage=usage, finish_reason=finish_reason)

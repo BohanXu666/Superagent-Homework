@@ -2,6 +2,7 @@ pricing_date: "2026-10-21"
 currency: RMB
 models:
   DeepSeek-V4.1-Flash:
+    context_window_tokens: 1048576
     pricing_date: "2026-10-21"
     provider: "HKUST-GZ AIGC"
     price_source_url: "https://docs.hpc.hkust-gz.edu.cn/docs/aigc/api-model-list/"
@@ -9,6 +10,7 @@ models:
     input_price_per_million: 0.50
     output_price_per_million: 2.00
   DeepSeek-V4.1-Flash-1017:
+    context_window_tokens: 1048576
     pricing_date: "2026-10-21"
     provider: "HKUST-GZ AIGC"
     price_source_url: "https://docs.hpc.hkust-gz.edu.cn/docs/aigc/api-model-list/"
@@ -16,6 +18,7 @@ models:
     input_price_per_million: 0.50
     output_price_per_million: 2.00
   DeepSeek-V4-Pro:
+    context_window_tokens: 65536
     pricing_date: "2026-10-21"
     provider: "HKUST-GZ AIGC"
     price_source_url: "https://docs.hpc.hkust-gz.edu.cn/docs/aigc/api-model-list/"
@@ -23,6 +26,7 @@ models:
     input_price_per_million: 2.25
     output_price_per_million: 6.75
   qwen3.7-flash-2026-07-15:
+    context_window_tokens: 1048576
     pricing_date: "2026-11-17"
     provider: "Alibaba Cloud Model Studio"
     region: "China (Beijing)"

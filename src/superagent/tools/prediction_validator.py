@@ -12,7 +12,7 @@ def validate_prediction_file(path: str | Path, expected_rows: int, spec: OutputS
     if not path.is_file():
         return {"valid": False, "row_count": 0, "errors": ["Prediction file does not exist."]}
     try:
-        frame = pd.read_csv(path)
+        frame = pd.read_csv(path, dtype={spec.prediction_column: str}, keep_default_na=False)
     except Exception as exc:
         return {"valid": False, "row_count": 0, "errors": [f"Could not read CSV: {exc}"]}
     errors = []
@@ -25,7 +25,7 @@ def validate_prediction_file(path: str | Path, expected_rows: int, spec: OutputS
         invalid = sorted({str(v) for v in column.dropna()} - {str(v) for v in spec.allowed_labels})
         if invalid:
             errors.append(f"Labels outside allowed set: {invalid[:10]}.")
-    if column.isna().any():
+    if column.isna().any() or column.eq("").any():
         errors.append("Prediction column contains missing values.")
     return {"valid": not errors, "row_count": int(len(frame)), "errors": errors}
 

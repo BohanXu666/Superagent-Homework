@@ -99,13 +99,14 @@ def test_aigc_client_reports_nontext_content_shape_safely(monkeypatch) -> None:
     )
 
     assert response.status == "error"
-    assert response.error == "AIGC API response contained no text content (content_type=NoneType, finish_reason=length)."
+    assert response.error == "AIGC API output was truncated (finish_reason=length)."
+    assert response.finish_reason == "length"
     assert response.usage.output_tokens == 8192
 
 
-def test_aigc_client_default_output_limit_is_8192(monkeypatch) -> None:
+def test_aigc_client_default_uses_provider_output_limit(monkeypatch) -> None:
     monkeypatch.setenv("AIGC_API_KEY", "unit-test-key-not-real")
-    assert AIGCClient("https://aigc-api.hkust-gz.edu.cn/api/v2").max_output_tokens == 8192
+    assert AIGCClient("https://aigc-api.hkust-gz.edu.cn/api/v2").max_output_tokens is None
 
 
 def test_aigc_timeout_reports_category_without_key(monkeypatch) -> None:
@@ -120,5 +121,5 @@ def test_aigc_timeout_reports_category_without_key(monkeypatch) -> None:
     )
 
     assert response.status == "error"
-    assert response.error == "AIGC API timed out (socket timeout 360s)."
+    assert response.error == "AIGC API timed out (socket timeout 360s) after 5 attempts."
     assert "unit-test-key-not-real" not in response.error

@@ -119,7 +119,7 @@ record.md 记录团队确认的设计决策及相应代码改动。
 
 ## 联网研究与预训练模型
 
-模型可在结构化提案中请求 Crossref 论文检索、Hugging Face 公共模型检索或模型文件下载。控制程序执行并记录请求和结果；论文结果会进入后续轮次上下文，下载资源会在当前候选中通过 task_spec.resources 按别名读取，并在最终化时随获选方案重用。模型文件放在本次运行目录的 resources/models/ 下。
+模型可在结构化提案中请求 Crossref 论文检索、Hugging Face 公共模型检索或模型文件下载。控制程序执行并记录请求和结果；默认 adaptive 策略会先将检索结果返回 LLM，再生成本候选代码；legacy 策略从下一轮起提供检索结果。下载资源会在当前候选中通过 task_spec.resources 按别名读取，并在最终化时随获选方案重用。模型文件放在本次运行目录的 resources/models/ 下。
 
 下载仅允许权重与配置等数据文件，固定到解析出的模型提交版本；不下载或执行仓库中的 Python 代码。候选程序仍禁止联网、安装依赖和启动子进程，模型文件只读。每轮最多两个资源请求、每次最多五条搜索结果；每次运行最多下载两个模型、累计不超过 2 GiB。下载不安装推理框架；候选能否加载模型，取决于运行环境中是否已有相应推理库或该库已列入可选依赖清单。公开检索和下载不计入模型 token 费用，但耗时纳入总运行时间，并受已有模型费用预算和最终化预留约束。
 
@@ -135,7 +135,7 @@ pip install -r requirements.txt
 
 候选执行时若因 `ModuleNotFoundError` 缺少 `configs/optional_dependencies.yaml` 中的可选包，控制程序会在本次运行目录下安装固定版本，并立即用原候选重试一次。安装包和基础环境版本约束保存在 `runs/local/<run_id>/candidate_dependencies/`，安装记录保存在 `logs/dependency_installs.jsonl`。候选代码本身仍不能运行 pip、启动外部进程或联网；未列入清单的包或安装失败会作为执行错误交给后续 debug。按需安装需要服务器能够访问配置的软件源，安装时间计入候选的 300 秒总时限。
 
-项目支持单轮 run 和完整 search 两种入口。run 只执行一次提案、候选执行和验证评分；search 按候选树自动循环，并在锁定候选后完成最终预测。Mock 是默认客户端，不产生 API 费用。
+项目支持单轮 run 和完整 search 两种入口。run 执行一个候选，可先进行受限检索再生成代码、执行和验证评分；search 按候选树自动循环，并在锁定候选后完成最终预测。Mock 是默认客户端，不产生 API 费用。
 
 从项目根目录运行一个 Mock 单轮实验：
 
@@ -145,7 +145,7 @@ python src/superagent/cli.py run --task-dir data/tasks/released/in_vehicle_coupo
 
 将任务目录替换为 `data/tasks/released/headlines_ctr` 可运行另一个发布任务。结果写入 `runs/local/<run_id>/`；CLI 只加载训练集和验证集，测试数据不进入本轮。
 
-完整运行使用 AIDE 风格的方案树循环：先生成 8 个 draft 根节点，对执行或验证失败方案进行 debug，每条失败分支最多修复 5 次，再从验证集排名前 3 的有效候选中轮流扩展探索较少的节点。Top-3 是最大宽度；有效候选不足 3 个时按实际数量继续搜索，失败节点不参与排名但可作为 debug 父节点。没有有效候选时，先修复尚有次数的失败节点，再在剩余预算内生成新 draft。搜索停止后，程序选择验证集最佳候选，合并训练与验证数据重训一次，并生成最终测试预测、格式检查和测试指标；若始终没有有效候选，则记录搜索未完成并跳过最终化，不读取测试集。测试集不会进入搜索提示词、候选比较或下一轮决策。
+`--search-strategy legacy` 使用原 AIDE 风格的方案树循环：先生成 8 个 draft 根节点，对执行或验证失败方案进行 debug，每条失败分支最多修复 5 次，再从验证集排名前 3 的有效候选中轮流扩展探索较少的节点。Top-3 是最大宽度；有效候选不足 3 个时按实际数量继续搜索，失败节点不参与排名但可作为 debug 父节点。没有有效候选时，先修复尚有次数的失败节点，再在剩余预算内生成新 draft。搜索停止后，程序选择验证集最佳候选，合并训练与验证数据重训一次，并生成最终测试预测、格式检查和测试指标；若始终没有有效候选，则记录搜索未完成并跳过最终化，不读取测试集。测试集不会进入搜索提示词、候选比较或下一轮决策。
 
 \`\`\`powershell
 python src/superagent/cli.py search --client mock --task-dir data/tasks/released/in_vehicle_coupon_recommendation --time-limit-seconds 7200
@@ -176,3 +176,31 @@ try {
 
 最终报告中的结果须由提交版本的 SuperAgent 生成，并与保存的方案和执行记录一致。
 
+
+## 自适应方向搜索
+
+默认 `--search-strategy adaptive` 集成五项功能：同方向停滞判断与 debug 轮数调度、不同方向 Top-3、实验经验记忆、验证错误诊断、先检索再生成代码的受限工具循环。初始 draft 数为 8，每失败分支 debug 最多 5 次；默认连续有效实验 5 次无提升触发换方向，新 draft 后至少进行 3 次成功 improve 才可再次因停滞换方向。有有效候选时连续 debug 最多 2 次。
+
+默认不发送输出 token 上限，使用服务端默认值；每候选最多 2 个资源请求和 2 个工具轮次，通常最多 3 次模型调用，另允许最多 2 次已知用量的截断恢复；每次调用独立记账，共用每任务 ¥20 上限。运行目录新增 `run_config.json`、`direction_memory.json`，候选目录新增 `validation_diagnostics.json`。搜索和诊断仅使用训练/验证数据；最终测试只在方案选定后执行。
+
+参数、字段和旧策略复现约定见 [模块接口与执行约束](docs/interfaces.md#15-自适应方向搜索默认-adaptive)。服务器上两个任务各运行 24 小时的命令见 [服务器运行](docs/server-run.md)。
+
+```bash
+python src/superagent/cli.py search --client mock --search-strategy adaptive --task-dir data/tasks/released/in_vehicle_coupon_recommendation --max-steps 20
+```
+
+Mock 使用合成方向和多数类基线验证流程，不衡量模型能力。`--max-steps 0` 可解除候选步数限制；预算不足、时间预留、模型调用失败或用量未知仍会提前停止。`--search-strategy legacy` 可复现原 init8 节点 Top-3 调度；不同策略使用新的运行目录。
+
+## 复用已有方法与模型
+
+Agent 可主动检索通用论文和公开预训练模型，并通过 reference_read 读取方法文档或公开实现，再自主选择库、改写候选代码并实验。支持 XGBoost 等成熟算法库，以及通过 Transformers/Torch 使用 DeBERTa 等通用编码器；示例不按课程任务名触发专用方案。下载优先使用 safetensors，同时支持标准 PyTorch .bin 和 SentencePiece 分词器文件；候选只从本地资源别名加载，运行期间保持离线。
+
+正式运行前可安装 XGBoost 和通用预训练运行库：
+
+```bash
+python -m pip install -r requirements-pretrained.txt
+```
+
+有下载模型资源的候选默认执行时限 1800 秒，普通候选 300 秒，最终化采用匹配时限并预留时间。模型能否完成训练仍取决于硬件与数据规模。没有预装的可选包按运行目录内的既定机制安装；提前准备较大的运行库可减少运行期间的安装耗时。
+
+输出截断且实际用量已知时，控制器保存费用后最多恢复 2 次；仍失败则继续下一候选。没有显式输出上限时，费用预检按学校公布的模型上下文容量保守预留，不将预留值作为 API 输出限制；实际 token 费用持续计入每任务 20 元预算。全部模型用量未知或其他模型调用错误仍可能提前停止。

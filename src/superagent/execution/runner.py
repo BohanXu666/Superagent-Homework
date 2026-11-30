@@ -149,6 +149,11 @@ except Exception:
 """
 
 
+def candidate_time_limit(config: dict[str, Any], resources: Any = None) -> int:
+    base = int(config.get("candidate_timeout_seconds", 300))
+    return max(base, int(config.get("pretrained_candidate_timeout_seconds", 1800))) if resources and config.get("search_strategy") == "adaptive" else base
+
+
 def _candidate_environment(package_root: Path, dependency_roots: list[Path]) -> dict[str, str]:
     markers = ("API_KEY", "TOKEN", "SECRET", "PASSWORD", "CREDENTIAL", "ACCESS_KEY")
     env = {
@@ -158,6 +163,9 @@ def _candidate_environment(package_root: Path, dependency_roots: list[Path]) -> 
         and key.upper() not in {"HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY"}
     }
     env["PYTHONPATH"] = os.pathsep.join([str(package_root), *(str(path) for path in dependency_roots)])
+    cache_root = package_root.parent / "cache"
+    env.update(HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1", TORCH_FORCE_WEIGHTS_ONLY_LOAD="1",
+               HF_HOME=str(cache_root / "huggingface"), TORCH_HOME=str(cache_root / "torch"))
     return env
 
 

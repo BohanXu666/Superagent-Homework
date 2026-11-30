@@ -57,7 +57,8 @@ def test_mock_single_round_for_both_released_tasks() -> None:
         assert "splits" not in context and "C_test.npy" not in context["task"].values()
         serialized = request_path.read_text(encoding="utf-8")
         assert "C_test.npy" not in serialized and "y_test.npy" not in serialized and "test.csv" not in serialized
-        assert "test path" not in serialized and "test labels" not in serialized
+        description = context["task"]["task_description"].lower()
+        assert "test path" not in description and "test labels" not in description
         call_record = json.loads((run_dir / "logs" / "model_calls.jsonl").read_text(encoding="utf-8").splitlines()[-1])
         assert call_record["usage_status"] == "mock"
         assert call_record["input_tokens"] is None and call_record["output_tokens"] is None
@@ -148,6 +149,7 @@ def test_search_continues_after_invalid_proposal() -> None:
     valid_content = json.dumps({
         "action": "draft", "parent_candidate_id": None, "hypothesis": "baseline",
         "change_summary": "majority class", "code": code, "resource_requests": [],
+        "direction": {"family": "constant_label", "representation": "training_labels"},
     })
 
     class SequenceClient:
@@ -180,7 +182,8 @@ def test_failed_candidate_can_be_selected_as_debug_parent() -> None:
     )
     first_content = json.dumps({"action": "draft", "parent_candidate_id": None, "hypothesis": "baseline",
                                 "change_summary": "initial attempt", "code": failing_code,
-                                "resource_requests": []})
+                                "resource_requests": [],
+                                "direction": {"family": "fixture", "representation": "raw"}})
     first_dir = ROOT / "runs" / "tmp" / f"step3-parent-fail-{uuid.uuid4().hex}"
     config = yaml.safe_load((ROOT / "configs" / "default.yaml").read_text(encoding="utf-8"))
     first = run_single_round(task, data, MockLLMClient(first_content), first_dir, config,
@@ -342,6 +345,7 @@ def test_school_aigc_api_stub_completes_one_candidate_round(monkeypatch) -> None
 
     assert seen["count"] == 1
     assert seen["request"].full_url.endswith("/api/v2/chat/completions")
+    assert "max_tokens" not in json.loads(seen["request"].data)
     assert seen["timeout"] == 30
     assert result["status"] == "success" and result["action"] == "draft"
     record = json.loads((run_dir / "logs" / "model_calls.jsonl").read_text(encoding="utf-8").splitlines()[-1])

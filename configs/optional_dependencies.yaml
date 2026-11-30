@@ -11,3 +11,21 @@ packages:
   xgboost:
     distribution: xgboost
     version: "2.1.4"
+  torch:
+    distribution: torch
+    version: "2.6.0"
+  transformers:
+    distribution: transformers
+    version: "4.51.3"
+  sentencepiece:
+    distribution: sentencepiece
+    version: "0.2.0"
+  accelerate:
+    distribution: accelerate
+    version: "1.6.0"
+  safetensors:
+    distribution: safetensors
+    version: "0.5.3"
+  google:
+    distribution: protobuf
+    version: "5.29.4"

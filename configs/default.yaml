@@ -1,5 +1,12 @@
 budget_rmb: 20.0
+search_strategy: adaptive
+direction_patience: 5
+max_consecutive_debug: 2
+diversification_cooldown: 3
+max_research_rounds: 2
+max_output_recoveries: 2
 candidate_timeout_seconds: 300
+pretrained_candidate_timeout_seconds: 1800
 model: DeepSeek-V4.1-Flash
 max_input_tokens: 32768
 max_output_tokens: null
