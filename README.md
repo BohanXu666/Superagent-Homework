@@ -148,10 +148,10 @@ python src/superagent/cli.py run --task-dir data/tasks/released/in_vehicle_coupo
 `--search-strategy legacy` 使用原 AIDE 风格的方案树循环：先生成 8 个 draft 根节点，对执行或验证失败方案进行 debug，每条失败分支最多修复 5 次，再从验证集排名前 3 的有效候选中轮流扩展探索较少的节点。Top-3 是最大宽度；有效候选不足 3 个时按实际数量继续搜索，失败节点不参与排名但可作为 debug 父节点。没有有效候选时，先修复尚有次数的失败节点，再在剩余预算内生成新 draft。搜索停止后，程序选择验证集最佳候选，合并训练与验证数据重训一次，并生成最终测试预测、格式检查和测试指标；若始终没有有效候选，则记录搜索未完成并跳过最终化，不读取测试集。测试集不会进入搜索提示词、候选比较或下一轮决策。
 
 \`\`\`powershell
-python src/superagent/cli.py search --client mock --task-dir data/tasks/released/in_vehicle_coupon_recommendation --time-limit-seconds 7200
+python src/superagent/cli.py search --client mock --task-dir data/tasks/released/in_vehicle_coupon_recommendation --time-limit-seconds 86400 --max-steps 20
 \`\`\`
 
-正式运行默认使用学校 API 模型 DeepSeek-V4.1-Flash。预算为每任务 ¥20；配置按 2026-10-21 标准价记录输入 ¥0.50 / 百万 token、输出 ¥2.00 / 百万 token。完整运行的默认总时限为两小时，其中最后十五分钟预留给最终训练、预测和保存结果。仅在尚未开始最终化时，才可对同一 --run-directory 使用 --resume；已记录的费用会恢复并继续计入同一预算。
+正式运行默认使用学校 API 模型 DeepSeek-V4.1-Flash。预算为每任务 ¥20；配置按 2026-10-21 标准价记录输入 ¥0.50 / 百万 token、输出 ¥2.00 / 百万 token。完整运行的默认总时限为 24 小时，不按候选步数提前停止；基础最终化预留为十五分钟，使用预训练资源时会按对应执行时限扩大。仅在尚未开始最终化时，才可对同一 --run-directory 使用 --resume；已记录的费用会恢复并继续计入同一预算。
 
 学校 API 完整运行使用 `DeepSeek-V4.1-Flash`，需要完整 API Key 值（Key ID 不够），并会产生实际费用。学校 API 默认配置使用 V2 地址和 `AIGC_API_KEY` 环境变量。请在 PowerShell 中运行以下脚本；Key 在隐藏输入中读取，只对该次进程有效，脚本结束后清除：
 
@@ -160,7 +160,7 @@ $secureKey = Read-Host "输入完整 AIGC API Key" -AsSecureString
 $keyPointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secureKey)
 try {
     $env:AIGC_API_KEY = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($keyPointer)
-    python src/superagent/cli.py search --client aigc --task-dir data/tasks/released/in_vehicle_coupon_recommendation --model DeepSeek-V4.1-Flash --time-limit-seconds 7200
+    python src/superagent/cli.py search --client aigc --task-dir data/tasks/released/in_vehicle_coupon_recommendation --model DeepSeek-V4.1-Flash --time-limit-seconds 86400 --max-steps 0
 } finally {
     Remove-Item Env:AIGC_API_KEY -ErrorAction SilentlyContinue
     [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($keyPointer)

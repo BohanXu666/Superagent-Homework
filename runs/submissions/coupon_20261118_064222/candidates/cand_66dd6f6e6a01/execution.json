@@ -1,9 +1,0 @@
-{
-  "candidate_id": "cand_66dd6f6e6a01",
-  "status": "success",
-  "runtime_seconds": 3.8368,
-  "prediction_path": "candidates/cand_66dd6f6e6a01/predictions.json",
-  "stdout_path": "candidates/cand_66dd6f6e6a01/stdout.log",
-  "stderr_path": "candidates/cand_66dd6f6e6a01/stderr.log",
-  "error_summary": null
-}

@@ -11,12 +11,12 @@ model: DeepSeek-V4.1-Flash
 max_input_tokens: 32768
 max_output_tokens: null
 budget_output_token_reserve: 8192
-max_steps: 20
+max_steps: 9223372036854775807
 initial_drafts: 8
 beam_width: 3
 max_debug_attempts: 5
 patience: 2
-max_runtime_seconds: 7200
+max_runtime_seconds: 86400
 finalization_reserve_seconds: 900
 max_resource_requests_per_candidate: 2
 max_resource_requests_per_run: 30

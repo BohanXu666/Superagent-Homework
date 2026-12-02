@@ -1,8 +1,0 @@
-{
-  "split": "validation",
-  "metric_name": "accuracy",
-  "metric_value": 0.7443349753694581,
-  "prediction_type": "labels",
-  "status": "success",
-  "sample_count": 2030
-}
