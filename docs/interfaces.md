@@ -387,3 +387,19 @@ LLM 应在尚无相关参考时主动研究通用方法，在方向停滞时查�
 携带模型资源的 adaptive 候选默认最多运行 1800 秒，普通候选为 300 秒；最终训练采用与获选候选匹配的时限。模型资源进入候选记录后，搜索同步扩大最终化预留；模型下载前也检查执行与最终化所需的时间。legacy 保留普通候选时限。
 
 客户端将 `finish_reason=length` 明确标记为截断，保留已返回的部分文本和实际用量，禁止执行不完整提案。adaptive 每候选默认最多恢复 2 次，并反馈要求精简方案、使用成熟库；各次调用分别记账。超过恢复次数，候选记为 model_output_truncated，控制器可以继续下一候选；这类失败不作为 debug 父节点。用量不可得仍立即停止后续调用，其他模型调用错误沿用原停止规则。服务端自身的输出/上下文限制仍然存在。
+
+## 17. 选定方案的最终化与恢复
+
+search_summary.json 的 selected_resources 采用 alias -> 相对模型目录字符串；最终化沿用同一映射，不把字符串当成带 path 属性的对象。CLI 同时接受早期 alias -> {path: ...} 的元数据形式并转为相同路径映射。
+
+新增统一入口：
+
+```bash
+python src/superagent/cli.py finalize --run-directory runs/local/<run_id> --task-dir data/tasks/released/headlines_ctr
+```
+
+该入口只读取保存的 search_summary.json、task_manifest.json、run_config.json 及选定候选代码/资源，完成既定最终训练、测试预测、格式检查和评分；不构造模型客户端，不调用 LLM，不重跑搜索，不重新排名候选，不更新原搜索摘要、候选记录、代码或费用日志。当前接口只保存 fit_predict 代码与资源，因此最终训练仍需执行一次；没有可跳过训练的独立已拟合分类器产物。
+
+参数为 --run-directory（必填，原运行目录）、--task-dir（必填，原任务目录）、--target-column（默认读取原清单）、--prediction-column（默认 prediction）、--timeout-seconds（默认沿用保存配置的普通/预训练候选时限）。显式的最终化恢复具有独立开始时间和执行时限，写入 final/finalization.json；原搜索的时间与费用记录保持原值。
+
+CLI 在读测试集前验证原候选代码、模型目录与开发数据位置，并写入 final/finalization.json，记录固定候选、资源、模式、开始时间、状态和耗时。已保存最终候选的运行，或已有最终化记录的运行，均不得恢复搜索。最终化完成后重复调用复用保存的最终结果，不再次训练或评分；任务结果依然位于 final/ 中。

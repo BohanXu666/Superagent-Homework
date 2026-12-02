@@ -97,6 +97,7 @@
 
 ### 2026-12-01
 
+<<<<<<< Updated upstream
 **决策：** 当前默认运行配置与 runs/local/run_20261130T122920Z_21ba9155/run_config.json 对齐，使用 24 小时总时限和不限制候选步数的设置。API 请求超时采用保存的失败回复可确认的 360 秒，最多尝试 5 次。
 
 **对应执行：** configs/default.yaml 的 max_runtime_seconds 设为 86400，max_steps 设为 9223372036854775807，与原运行保存值一致。原有普通候选 300 秒、预训练候选 1800 秒、基础最终化预留 900 秒、资源请求 20 秒、模型下载 300 秒、模型费用预算 20 元及无显式输出上限的配置沿用原运行值。configs/aigc_api.yaml 的 timeout_seconds=360、max_attempts=5 已与原运行日志一致。更新 README.md、docs/interfaces.md、docs/server-run.md 的默认配置说明。
@@ -110,3 +111,12 @@
 **验证：** 重新核对两个任务的预测、自动选择方案、指标与去重后的调用费用；Task 1 测试准确率 0.7851793456838786，按课程计费规则总费用 5.829645 元；Task 2 测试准确率 0.7054455445544554，总费用 0.111926 元。两个任务免费 Mock 与重放入口检查通过；正式获选模型未在本机重训。PDF 为 8 页并逐页检查排版，验证产物放在 runs/tmp/submission_build，不调用真实 API。
 
 **决策与执行：** 按团队补充的课程计费规则统一提交材料中的总费用表述，更新 README、报告、AI 使用声明、结果汇总与核对脚本；课程计费依据保存在 docs/cost_policy.json，原始运行日志保持原样。
+=======
+**决策：** 统一 CLI 最终化的资源路径格式，并为已经选定方案的旧运行提供仅最终化入口。保留原搜索结果、选定候选、模型资源和费用日志；只执行既定最终训练和预测，不再发起模型调用或搜索。
+
+**对应执行：** cli.py 直接使用 alias 到路径的映射，同时接受既有带 path 的元数据对象；新增 finalize 子命令，读取原运行的 search_summary.json、task_manifest.json 和 run_config.json。读取测试前检查候选、资源及任务位置并写 final/finalization.json；已选方案和已经最终化的运行不允许恢复搜索。成功最终结果再次调用时直接复用。最终化恢复的时间单独记录。新增包含模型资源的正常 search 与 finalize 检查，以及无 API Key/无 LLM/不重写原记录、重复结果复用、错误输入与搜索恢复限制检查。相关文件：src/superagent/cli.py、tests/test_finalization_cli.py、docs/interfaces.md、docs/server-run.md、README.md、record.md。
+
+**参数：** finalize --run-directory 与 --task-dir 必填；--target-column 默认使用保存的目标列，--prediction-column 默认 prediction；--timeout-seconds 默认使用原配置对应的 300 秒普通候选或 1800 秒预训练候选时限。
+
+**验证：** 31 项相关检查通过，一个审查子 agent 复审通过；覆盖携带模型资源的正常最终化、字符串/对象两种资源格式、旧运行无 API Key 的最终化、原结果文件保持原值、成功结果复用、缺失输入提前报错及测试访问后的搜索恢复限制。未调用真实 API，未新增依赖；检查产物位于 runs/tmp/finalization_cli_* 与 runs/tmp/finalization_regression_*。git diff --check 通过，新增代码与记录未写入凭据。
+>>>>>>> Stashed changes

@@ -119,6 +119,9 @@ def _validate_resume(run_directory: Path, task: TaskBundle,
             "Cannot resume: finalization has begun, so the test split may already have been accessed. "
             "Start a new run directory instead."
         )
+    summary_path = run_directory / "search_summary.json"
+    if summary_path.is_file() and json.loads(summary_path.read_text(encoding="utf-8")).get("selected_solution_path"):
+        raise ValueError("Search already selected a final candidate; use finalize instead of resuming search.")
     manifest_path = run_directory / "task_manifest.json"
     if not manifest_path.is_file():
         raise FileNotFoundError("Cannot resume: task_manifest.json is missing.")
@@ -139,6 +142,103 @@ def _validate_resume(run_directory: Path, task: TaskBundle,
     ):
         raise ValueError("Cannot resume: the task does not match the existing run directory.")
     return float(started_at)
+
+
+def _selected_resource_paths(search: dict) -> dict[str, str]:
+    resources = search.get("selected_resources", {})
+    if not isinstance(resources, dict):
+        raise ValueError("Saved selected_resources must map aliases to model paths.")
+    paths = {}
+    for alias, item in resources.items():
+        path = item.get("path") if isinstance(item, dict) else item
+        if not isinstance(path, str) or not path:
+            raise ValueError(f"Saved model resource {alias!r} has no valid path.")
+        paths[alias] = path
+    return paths
+
+
+def _finalize_selection(run_directory: Path, task_dir: Path, metadata: dict, search: dict,
+                        prediction_column: str, target_column: str | None,
+                        timeout_seconds: int, mode: str) -> dict:
+    final_dir = run_directory / "final"
+    marker_path = final_dir / "finalization.json"
+    candidate_id = search.get("selected_candidate_id")
+    solution = search.get("selected_solution_path")
+    if not candidate_id or not solution:
+        raise ValueError("No saved selected candidate is available for finalization.")
+    if marker_path.is_file():
+        marker = json.loads(marker_path.read_text(encoding="utf-8"))
+        if marker.get("selected_candidate_id") != candidate_id or marker.get("selected_solution_path") != solution:
+            raise ValueError("Cannot change the selected candidate after finalization has begun.")
+    evaluation_path = final_dir / "final_evaluation.json"
+    if evaluation_path.is_file():
+        existing = json.loads(evaluation_path.read_text(encoding="utf-8"))
+        if existing.get("status") == "success":
+            if not (final_dir / "predictions.csv").is_file():
+                raise FileNotFoundError("Finalization already succeeded; restore the saved final/predictions.csv.")
+            return existing
+    source = run_directory / solution
+    if not source.is_file():
+        raise FileNotFoundError(f"Saved candidate code is missing: {source}")
+    resources = _selected_resource_paths(search)
+    model_root = (run_directory / "resources" / "models").resolve()
+    for alias, value in resources.items():
+        path = (run_directory / value).resolve()
+        if not path.is_relative_to(model_root) or not path.is_dir():
+            raise FileNotFoundError(f"Restore the saved model directory for resource {alias!r}: {path}")
+    expected_splits = metadata.get("splits", {})
+    actual_splits = _task_splits(task_dir, target_column)
+    if any(actual_splits.get(name) != expected_splits.get(name) for name in ("train", "validation")):
+        raise ValueError("Task directory or target column does not match the saved development inputs.")
+    spec = {key: metadata[key] for key in ("task_description", "problem_type", "modality", "class_labels", "metric")}
+    spec["resources"] = resources
+    final_dir.mkdir(parents=True, exist_ok=True)
+    marker = {
+        "selected_candidate_id": candidate_id, "selected_solution_path": solution,
+        "resources": resources, "mode": mode, "status": "started",
+        "started_at": datetime.now(timezone.utc).isoformat(), "timeout_seconds": timeout_seconds,
+    }
+    marker_path.write_text(json.dumps(marker, ensure_ascii=False, indent=2), encoding="utf-8")
+    started = time.monotonic()
+    final_data = load_final_data(task_dir, target_column=target_column)
+    remaining = timeout_seconds - int(time.monotonic() - started)
+    if remaining <= 0:
+        result = {"status": "time_exhausted"}
+    else:
+        result = finalize_candidate(source, run_directory, final_data, spec, prediction_column, remaining)
+    marker.update(status=result["status"], elapsed_seconds=round(time.monotonic() - started, 4),
+                  completed_at=datetime.now(timezone.utc).isoformat())
+    marker_path.write_text(json.dumps(marker, ensure_ascii=False, indent=2), encoding="utf-8")
+    return result
+
+
+def _finalize_saved(args: argparse.Namespace) -> int:
+    run_directory = Path(args.run_directory)
+    if not run_directory.is_absolute():
+        run_directory = PROJECT_ROOT / run_directory
+    run_directory = run_directory.resolve()
+    search = json.loads((run_directory / "search_summary.json").read_text(encoding="utf-8"))
+    metadata = json.loads((run_directory / "task_manifest.json").read_text(encoding="utf-8"))
+    config_path = run_directory / "run_config.json"
+    if config_path.is_file():
+        config = json.loads(config_path.read_text(encoding="utf-8"))
+    else:
+        config = yaml.safe_load((PROJECT_ROOT / "configs/default.yaml").read_text(encoding="utf-8")) or {}
+    timeout = args.timeout_seconds
+    if timeout is None:
+        timeout = candidate_time_limit(config, search.get("selected_resources"))
+    if timeout <= 0:
+        raise ValueError("Finalization timeout must be positive.")
+    target = args.target_column
+    if target is None:
+        target = metadata.get("splits", {}).get("train", {}).get("target_column")
+    result = _finalize_selection(
+        run_directory, Path(args.task_dir).resolve(), metadata, search,
+        args.prediction_column, target, timeout, "finalize_only",
+    )
+    print(json.dumps({"run_directory": str(run_directory), "search": search, "final": result},
+                     ensure_ascii=False, indent=2, default=str))
+    return 0 if result["status"] == "success" else 1
 
 
 def _run(args: argparse.Namespace) -> int:
@@ -217,29 +317,10 @@ def _run(args: argparse.Namespace) -> int:
                 result["final"] = {"status": "time_exhausted"}
                 print(json.dumps(result, ensure_ascii=False, indent=2, default=str))
                 return 1
-            final_data = load_final_data(task_dir, target_column=target_column)
-            remaining = int(config["max_runtime_seconds"] - (
-                elapsed_before_session + time.monotonic() - session_started
-            ))
-            if remaining <= 0:
-                result["final"] = {"status": "time_exhausted"}
-                print(json.dumps(result, ensure_ascii=False, indent=2, default=str))
-                return 1
-            task_spec = {
-                "task_description": task.task_description,
-                "problem_type": task.problem_type,
-                "modality": task.modality,
-                "class_labels": list(task.class_labels),
-                "metric": task.metric,
-                "resources": {
-                    alias: item["path"]
-                    for alias, item in search.get("selected_resources", {}).items()
-                },
-            }
-            result["final"] = finalize_candidate(
-                run_directory / search["selected_solution_path"],
-                run_directory, final_data, task_spec, args.prediction_column,
-                min(candidate_time_limit(config, search.get("selected_resources")), remaining),
+            metadata = json.loads((run_directory / "task_manifest.json").read_text(encoding="utf-8"))
+            result["final"] = _finalize_selection(
+                run_directory, task_dir, metadata, search, args.prediction_column, target_column,
+                min(candidate_time_limit(config, search.get("selected_resources")), remaining), "search",
             )
         success = search["selected_solution_path"] is not None and result["final"]["status"] == "success"
     else:
@@ -253,6 +334,13 @@ def _run(args: argparse.Namespace) -> int:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Run one proposal, candidate execution, and validation scoring pass.")
     subparsers = parser.add_subparsers(dest="command", required=True)
+    final = subparsers.add_parser("finalize", help="Generate final predictions from a saved selection without LLM calls or search.")
+    final.add_argument("--run-directory", required=True, help="Existing run containing search_summary.json.")
+    final.add_argument("--task-dir", required=True, help="The original task directory.")
+    final.add_argument("--target-column", help="Defaults to the target column in the saved manifest.")
+    final.add_argument("--prediction-column", default="prediction")
+    final.add_argument("--timeout-seconds", type=int, help="Final-only execution timeout; defaults to the saved run configuration.")
+    final.set_defaults(handler=_finalize_saved)
     for name, help_text in (
         ("run", "Run exactly one candidate round with Mock or HKUST(GZ) AIGC API."),
         ("search", "Run the autonomous AIDE-style search loop, then finalize and evaluate once on test data."),

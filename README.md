@@ -204,3 +204,11 @@ python -m pip install -r requirements-pretrained.txt
 有下载模型资源的候选默认执行时限 1800 秒，普通候选 300 秒，最终化采用匹配时限并预留时间。模型能否完成训练仍取决于硬件与数据规模。没有预装的可选包按运行目录内的既定机制安装；提前准备较大的运行库可减少运行期间的安装耗时。
 
 输出截断且实际用量已知时，控制器保存费用后最多恢复 2 次；仍失败则继续下一候选。没有显式输出上限时，费用预检按学校公布的模型上下文容量保守预留，不将预留值作为 API 输出限制；实际 token 费用持续计入每任务 20 元预算。全部模型用量未知或其他模型调用错误仍可能提前停止。
+
+## 已选方案补做最终预测
+
+```bash
+python src/superagent/cli.py finalize --task-dir data/tasks/released/headlines_ctr --run-directory runs/local/<run_id>
+```
+
+finalize 沿用该目录保存的选定候选、任务规格和模型资源，执行一次最终训练与预测，不调用 LLM，也不重新搜索。无需 API Key。--timeout-seconds 默认采用原运行配置；恢复开始时间和耗时记录在 final/finalization.json 中。成功结果重复调用时直接复用。完整参数和恢复说明见 [服务器运行](docs/server-run.md#从已选方案补做最终预测)。

@@ -54,3 +54,23 @@ tmux 中按 Ctrl+B，再按 D 可离开会话；查看时使用 `tmux attach -t 
 测试集只在锁定最终候选后使用，不反馈给后续搜索。进入最终化的运行目录不可恢复搜索。比较旧策略时将命令中的 `adaptive` 换为 `legacy`，使用独立的新运行目录。
 
 较大的预训练运行库建议在正式运行前安装完成。若之前运行已经生成 final/ 中的结果，使用新运行目录重跑；不得在已访问测试集后恢复搜索。
+
+## 从已选方案补做最终预测
+
+已有运行保存了 search_summary.json 和选定候选时，使用 finalize，不重新搜索，也不需要 API Key。保留原运行目录中的候选代码、模型资源和按需安装的包目录；更新服务器上的 src/superagent/cli.py 后，在项目根目录执行：
+
+```bash
+python src/superagent/cli.py finalize --task-dir data/tasks/released/headlines_ctr --run-directory runs/local/<run_id>
+```
+
+将 <run_id> 替换为原运行编号。Task 1 使用 data/tasks/released/in_vehicle_coupon_recommendation。入口沿用原 search_summary.json 中选定的候选与资源，以及 task_manifest.json 的任务规格；使用 run_config.json 的执行时限，普通候选默认 300 秒，预训练资源候选默认 1800 秒。仅最终训练、预测和评分需要执行，不重复 LLM 调用或候选搜索。
+
+若需查找最近一次 Task 2 的已选运行，可先执行下方命令并确认打印的目录，再使用上面的 finalize 命令：
+
+```bash
+python -c "import json; from pathlib import Path; runs=[p.parent for p in Path('runs/local').glob('run_*/search_summary.json') if json.loads((p.parent/'task_manifest.json').read_text())['task_id']=='headlines_ctr']; print(max(runs,key=lambda p:(p/'search_summary.json').stat().st_mtime))"
+```
+
+`--timeout-seconds` 可指定本次最终化的正整数秒数；默认沿用原运行配置，不重新计算搜索预算或启动搜索。恢复发生在原搜索结束之后，开始时间、耗时和模式写入 final/finalization.json，额外恢复时间须单独如实记录，不计作原时限内完成的搜索。
+
+预测写入原运行目录的 final/predictions.csv，指标写入 final/final_evaluation.json。已完成的最终结果会直接复用，不重新训练和评分；缺失候选代码或模型资源时，在读取测试数据前报错，须恢复原文件。final/finalization.json 会在读取测试数据前写入，禁止恢复搜索；旧运行已经保存最终候选时也必须使用 finalize，不能使用 search --resume。
